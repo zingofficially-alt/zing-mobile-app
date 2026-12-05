@@ -31,49 +31,30 @@ class CustomUserProvider with ChangeNotifier {
     WidgetsBinding.instance.addPostFrameCallback((_) => notifyListeners());
   }
 
+  /// Admin turns an owner's store access on or off (set_store_access in
+  /// 0008). Turning it on records a payment at the app-wide registration fee
+  /// and shows their stores; turning it off hides their stores.
   Future<void> updatePaymentStatusAndStoreAccess(CustomUser user, bool accessStatus) async {
     try {
+      await _db.rpc('set_store_access',
+          params: {'p_user_id': user.id, 'p_access': accessStatus});
       user.storeAccess = accessStatus;
-
-      // Mark the latest payment as completed.
-      final latest = await _db
-          .from('payments')
-          .select('id')
-          .eq('user_id', user.id)
-          .order('paid_at', ascending: false)
-          .limit(1);
-      if ((latest as List).isNotEmpty) {
-        await _db.from('payments').update({
-          'payment_status': 'Completed',
-          'paid_at': DateTime.now().toUtc().toIso8601String(),
-        }).eq('id', latest.first['id']);
-      } else if (accessStatus) {
-        // Nothing was recorded yet. Store access ends 30 days after the latest
-        // payment (expire_store_access), so approving must leave a payment.
-        final store = await _db
-            .from('stores')
-            .select('id, registration_amount')
-            .eq('owner_id', user.id)
-            .limit(1)
-            .maybeSingle();
-        await _db.from('payments').insert({
-          'user_id': user.id,
-          'store_id': store?['id'],
-          'amount': store?['registration_amount'] ?? 0,
-          'items': 'Store subscription (approved by admin)',
-          'payment_status': 'Completed',
-        });
-      }
-
-      await _db
-          .from('profiles')
-          .update({'store_access': accessStatus, 'has_paid': true}).eq('id', user.id);
-
+      user.hasPaid = accessStatus;
       notifyListeners();
     } catch (e) {
-      print('Error updating payment status or store access: $e');
+      print('Error updating store access: $e');
       rethrow;
     }
+  }
+
+  /// Admin approves or declines a user's request to become a store owner
+  /// (review_owner_request in 0008). The user gets a notification.
+  Future<void> reviewOwnerRequest(CustomUser user, {required bool approve}) async {
+    await _db.rpc('review_owner_request',
+        params: {'p_user_id': user.id, 'p_approve': approve});
+    if (approve && user.role == 'User') user.role = 'Owner';
+    user.ownerRequested = false;
+    notifyListeners();
   }
 
   Future<void> _initializeUser() async {
@@ -325,10 +306,12 @@ class CustomUserProvider with ChangeNotifier {
     try {
       final row = user.toRow();
       // Only admins may change these; the database ignores them otherwise.
+      row.remove('id');
       row.remove('role');
       row.remove('store_access');
       row.remove('has_paid');
-      await _db.from('profiles').upsert(row);
+      // The profile row always exists (made at sign-up); users cannot insert one.
+      await _db.from('profiles').update(row).eq('id', user.id);
       currentUser = user;
       _notifyLater();
     } catch (e) {

@@ -57,6 +57,8 @@ class CustomUser {
   bool storeAccess;
   String role;
   bool? hasPaid;
+  /// Asked at sign-up (or later) to become a store owner; an admin decides.
+  bool ownerRequested;
   Store? store; // Optional Store property for users with the role 'Owner'
   List<String>? favorites;
   List<Payment>? payments;
@@ -71,6 +73,7 @@ class CustomUser {
     this.address = '',
     this.profileImageUrl = '',
     this.role = 'User',
+    this.ownerRequested = false,
     this.store,
     this.favorites = const [],
     this.payments = const [],
@@ -167,6 +170,7 @@ class CustomUser {
       role: r['role'] ?? 'User',
       storeAccess: r['store_access'] ?? false,
       hasPaid: r['has_paid'] ?? false,
+      ownerRequested: r['owner_requested'] ?? false,
       store: store,
       favorites: favorites ?? [],
       payments: payments ?? [],

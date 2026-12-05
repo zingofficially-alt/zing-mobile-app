@@ -10,7 +10,7 @@ set -uo pipefail
 dir="$(cd "$(dirname "$0")" && pwd)"
 failed=0
 
-for suite in orders expiry privacy gaps; do
+for suite in orders expiry privacy gaps accounts; do
   db="zing_test_${suite}_$$"
   psql -X -q -d postgres -v ON_ERROR_STOP=1 -c "create database $db" || exit 2
   psql -X -q -d "$db" -v ON_ERROR_STOP=1 -f "$dir/supabase_stub.sql" >/dev/null 2>&1 || { echo "stub failed"; exit 2; }

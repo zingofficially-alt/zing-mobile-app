@@ -42,6 +42,7 @@ SQL lives in `supabase/migrations` and is applied in order:
 | `0005_store_expiry.sql` | `expire_store_access()` (daily, pg_cron) and re-activation on payment |
 | `0006_privacy_and_uploads.sql` | Profiles readable only by people you trade or chat with, `store_owner_info()`, per-bucket upload rules |
 | `0007_close_remaining_gaps.sql` | Only approved Owners can create stores, only admins change `is_active` or delete orders, notifications can only be marked read |
+| `0008_accounts_and_store_access.sql` | Users cannot create or delete their own profile row, owner sign-up requests (`review_owner_request()`), upsert uploads work in public buckets, `set_store_access()` for admins |
 
 Apply one with the Supabase CLI, or `node server/scripts/db-apply.js supabase/migrations/0004_order_rules.sql`.
 
@@ -81,7 +82,8 @@ Deploy on Railway:
 | Database rules | `PGHOST=127.0.0.1 PGUSER=postgres supabase/tests/run.sh` (any local Postgres; it builds a throwaway database per suite with stand-ins for Supabase's auth and storage) |
 
 The SQL suites cover order pricing, stock and cancellation, store expiry,
-profile privacy, upload rules and the permission gaps closed in `0007`. They
+profile privacy, upload rules, the permission gaps closed in `0007` and the
+account and store-access rules in `0008`. They
 run on plain Postgres, so they do not prove behaviour on a real Supabase
 project (PostgREST, Realtime, the storage API, pg_cron): check those on a
 staging project before going live.
