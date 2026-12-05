@@ -550,6 +550,10 @@ class _ManageUsersPageState extends State<ManageUsersPage> with TickerProviderSt
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // Asked at sign-up to become a store owner
+                    if (user.ownerRequested && user.role.toLowerCase() == 'user')
+                      _buildOwnerRequestSection(user, userProvider),
+
                     // Store access section (for Admin and Owner)
                     if (user.role?.toLowerCase() == 'owner' || user.role?.toLowerCase() == 'admin')
                       _buildStoreAccessSection(user, userProvider),
@@ -652,6 +656,51 @@ class _ManageUsersPageState extends State<ManageUsersPage> with TickerProviderSt
         ],
       ),
     );
+  }
+
+  Widget _buildOwnerRequestSection(CustomUser user, CustomUserProvider userProvider) {
+    final cs = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(Icons.storefront_outlined, size: 16, color: cs.primary),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Wants to be a store owner',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: cs.onSurface),
+              ),
+            ),
+            TextButton(
+              onPressed: () => _reviewOwnerRequest(user, false, userProvider),
+              child: Text('DECLINE'),
+            ),
+            FilledButton(
+              onPressed: () => _reviewOwnerRequest(user, true, userProvider),
+              child: Text('APPROVE'),
+            ),
+          ],
+        ),
+        Divider(height: 24, thickness: 1, color: cs.outlineVariant),
+      ],
+    );
+  }
+
+  Future<void> _reviewOwnerRequest(
+      CustomUser user, bool approve, CustomUserProvider userProvider) async {
+    final scaffold = ScaffoldMessenger.of(context);
+    try {
+      await userProvider.reviewOwnerRequest(user, approve: approve);
+      setState(() {});
+      scaffold.clearSnackBars();
+      _showSuccessSnackBar(scaffold,
+          approve ? '${user.name} is now a store owner' : 'Request declined');
+    } catch (e) {
+      scaffold.clearSnackBars();
+      _showErrorSnackBar(scaffold, 'Failed to update the request: $e');
+    }
   }
 
   Widget _buildStoreAccessSection(CustomUser user, CustomUserProvider userProvider) {

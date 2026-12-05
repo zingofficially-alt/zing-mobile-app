@@ -49,6 +49,9 @@ class _CreateAccountScreenState extends State<CreateAccountScreen>
   // State variables
   bool isPhoneSelected = false;
   String _selectedRole = 'User';
+
+  /// "Restaurant Owner" was picked. Saved as a request; an admin approves it.
+  bool get _wantsOwner => _selectedRole == 'Owner';
   bool isLoading = false;
   bool _isValidating = false;
   String verificationId = "";
@@ -578,7 +581,12 @@ class _CreateAccountScreenState extends State<CreateAccountScreen>
 
       print("Attempting verification for: $phoneNumber");
 
-      await Supabase.instance.client.auth.signInWithOtp(phone: phoneNumber);
+      // New accounts carry the sign-up choice; the database saves it as an
+      // owner request for an admin to approve (profiles.owner_requested).
+      await Supabase.instance.client.auth.signInWithOtp(
+        phone: phoneNumber,
+        data: {'name': nameController.text.trim(), 'owner_request': _wantsOwner},
+      );
       if (mounted) {
         setState(() {
           verificationId = phoneNumber; // Supabase verifies by phone + code
@@ -679,6 +687,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen>
         data: {
           'name': nameController.text.trim(),
           'phone_number': isPhoneSelected ? '+94${phoneController.text.trim()}' : '',
+          'owner_request': _wantsOwner,
         },
       );
 
@@ -692,7 +701,8 @@ class _CreateAccountScreenState extends State<CreateAccountScreen>
 
       if (mounted) {
         setState(() => isLoading = false);
-        _showSuccessMessage("Account created successfully! Please check your email for verification.");
+        _showSuccessMessage("Account created successfully! Please check your email for verification."
+            "${_wantsOwner ? ' An admin will review your store owner request.' : ''}");
 
         await Future.delayed(const Duration(milliseconds: 1500));
 
@@ -732,6 +742,8 @@ class _CreateAccountScreenState extends State<CreateAccountScreen>
         'name': nameController.text.trim(),
         if (isPhoneSelected) 'phone_number': '+94${phoneController.text.trim()}',
         if (emailController.text.trim().isNotEmpty) 'email': emailController.text.trim(),
+        // Only a request: an admin approves it before the account becomes an Owner.
+        if (_wantsOwner) 'owner_requested': true,
       }).eq('id', user.id);
     } catch (e) {
       print("Failed to save profile: $e");
@@ -744,7 +756,8 @@ class _CreateAccountScreenState extends State<CreateAccountScreen>
 
       if (mounted) {
         setState(() => isLoading = false);
-        _showSuccessMessage("Phone verification successful!");
+        _showSuccessMessage("Phone verification successful!"
+            "${_wantsOwner ? ' An admin will review your store owner request.' : ''}");
 
         await Future.delayed(const Duration(milliseconds: 1500));
         if (mounted) {

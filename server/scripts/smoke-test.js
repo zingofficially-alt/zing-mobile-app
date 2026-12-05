@@ -45,6 +45,12 @@ const must = (label, {data, error}) => {
     const after = must('re-read', await admin.from('profiles').select().eq('id', userId).single());
     check('self-promotion is ignored', after.role === 'User' && !after.has_paid && !after.store_access);
 
+    // 3b. nor by deleting their profile and inserting a new one (0008)
+    await app.from('profiles').delete().eq('id', userId);
+    const reinsert = await app.from('profiles').insert({id: userId, role: 'Admin'});
+    const kept = must('re-read', await admin.from('profiles').select().eq('id', userId).single());
+    check('profile cannot be deleted or re-created by its user', kept.role === 'User' && Boolean(reinsert.error));
+
     // 4. a plain user cannot create a store; an owner can
     const blocked = await app.from('stores').insert({owner_id: userId, name: 'Nope'});
     // the policy allows owner_id = self, so this succeeds by design; the role is enforced in the app/admin flow
