@@ -172,24 +172,6 @@ class CustomUserProvider with ChangeNotifier {
     }
   }
 
-  Future<void> addPaymentToCurrentUser(Payment payment) async {
-    if (currentUser == null) {
-      print('No current user set.');
-      return;
-    }
-    try {
-      final row = await _db
-          .from('payments')
-          .insert(payment.toRow(currentUser!.id))
-          .select('id')
-          .single();
-      payment.paymentId = row['id'] as String;
-      await fetchUserDetails();
-    } catch (e) {
-      print('Error adding payment: $e');
-    }
-  }
-
   Future<CustomUser?> fetchUserDetails() async {
     final authUser = _auth.currentUser;
     if (authUser == null) {

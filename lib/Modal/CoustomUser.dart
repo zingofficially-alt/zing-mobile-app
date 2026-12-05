@@ -890,7 +890,7 @@ class Orders {
       id: r['id'] ?? '',
       userId: r['user_id'] ?? '',
       storeId: r['store_id'] ?? '',
-      storeName: (store?['name'] as String?) ?? '',
+      storeName: (store?['name'] as String?) ?? (r['store_name'] as String?) ?? '',
       deliveryFee: _num(r['delivery_fee']) ?? 0.0,
       deliveryAddress: address.isEmpty ? null : address,
       statusHistory: history,

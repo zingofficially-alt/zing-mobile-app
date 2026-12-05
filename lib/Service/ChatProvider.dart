@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/cupertino.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:zing/Modal/types.dart';
+import 'package:zing/Service/PresenceService.dart';
 import 'package:zing/Service/StorageService.dart';
 import '../Modal/ChatMessage.dart';
 
@@ -128,6 +129,7 @@ class ChatProvider with ChangeNotifier {
     _messages.insert(0, tempMessage);
     notifyListeners();
 
+    PresenceService.ping();
     try {
       // The database trigger updates the chat's lastMessage / lastUpdated.
       final row = await _db
@@ -180,15 +182,18 @@ class ChatProvider with ChangeNotifier {
     notifyListeners();
 
     try {
-      final imageUrl = await StorageService.uploadFile(
-          Buckets.chat, '$chatId/${DateTime.now().millisecondsSinceEpoch}.jpg', imageFile);
+      // The private bucket's path is stored, not a link: a link is signed
+      // for a short time when the image is shown (imageUrlFor).
+      final imagePath = '$chatId/${DateTime.now().millisecondsSinceEpoch}.jpg';
+      await StorageService.uploadFile(Buckets.chat, imagePath, imageFile);
+      PresenceService.ping();
 
       final row = await _db
           .from('chat_messages')
           .insert({
             'chat_id': chatId,
             'sender_id': senderId,
-            'message': imageUrl,
+            'message': imagePath,
             'is_image': true,
             if (replyToText != null) 'reply_to_text': replyToText,
             if (replyToSenderName != null) 'reply_to_sender_name': replyToSenderName,
@@ -202,12 +207,36 @@ class ChatProvider with ChangeNotifier {
         _messages.insert(0, finalMessage);
       }
       notifyListeners();
-      return imageUrl;
+      return imagePath;
     } catch (e) {
       debugPrint('Error uploading image: $e');
       _messages.remove(tempMessage);
       notifyListeners();
       throw Exception('Failed to upload image');
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // Chat images: older messages hold a full link; newer ones hold the path in
+  // the private chat bucket, which is signed for an hour when shown.
+  final Map<String, Future<String>> _imageUrls = {};
+
+  Future<String> imageUrlFor(String message) {
+    if (message.startsWith('http') || message.startsWith('/')) {
+      return Future.value(message); // a link, or a local file while uploading
+    }
+    return _imageUrls.putIfAbsent(
+        message, () => _db.storage.from(Buckets.chat).createSignedUrl(message, 60 * 60));
+  }
+
+  /// When the other member of [chatId] was last active, if known.
+  Future<DateTime?> partnerLastSeen(String chatId) async {
+    try {
+      final v = await _db.rpc('chat_partner_last_seen', params: {'p_chat_id': chatId});
+      return v == null ? null : DateTime.parse(v as String).toLocal();
+    } catch (e) {
+      debugPrint('Error loading last seen: $e');
+      return null;
     }
   }
 

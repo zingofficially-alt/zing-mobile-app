@@ -164,6 +164,31 @@ test('translate is rate limited per user', async (t) => {
   assert.equal((await go('userToken')).status, 200, 'the window resets');
 });
 
+test('directions: sign-in, validation, missing key, success, upstream failure', async (t) => {
+  const seen = [];
+  const fetchImpl = async (url) => {
+    seen.push(url);
+    return url.includes('origin=0%2C0')
+      ? {ok: false, json: async () => ({})}
+      : {ok: true, json: async () => ({routes: [{overview_polyline: {points: 'abc'}}]})};
+  };
+  const q = '/directions?origin=6.9271,79.8612&destination=6.9,79.85';
+  const noKey = await start({fetchImpl}); t.after(noKey.close);
+  assert.equal((await noKey.call('GET', q)).status, 401);
+  assert.equal((await noKey.call('GET', q, {token: 'userToken'})).status, 503);
+
+  const s = await start({fetchImpl, env: {GOOGLE_DIRECTIONS_API_KEY: 'dir-key'}}); t.after(s.close);
+  assert.equal((await s.call('GET', '/directions?origin=x&destination=6,79', {token: 'userToken'})).status, 400);
+  assert.equal((await s.call('GET', '/directions?origin=6,79', {token: 'userToken'})).status, 400);
+  assert.equal(seen.length, 0, 'invalid requests never reach Google');
+
+  const ok = await s.call('GET', q, {token: 'userToken'});
+  assert.equal(ok.status, 200);
+  assert.deepEqual(ok.json, {points: 'abc'});
+  assert.ok(seen[0].includes('key=dir-key'));
+  assert.equal((await s.call('GET', '/directions?origin=0,0&destination=1,1', {token: 'userToken'})).status, 502);
+});
+
 test('browsers are blocked by default and allowed only for listed origins', async (t) => {
   const closed = await start(); t.after(closed.close);
   const open = await start({env: {CORS_ORIGINS: 'https://zing.example, https://admin.zing.example'}}); t.after(open.close);

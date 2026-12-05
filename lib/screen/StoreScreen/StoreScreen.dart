@@ -1,10 +1,9 @@
-import 'dart:convert';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:zing/Service/ApiClient.dart';
 import 'package:flutter/services.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:animate_do/animate_do.dart';
@@ -28,7 +27,6 @@ import 'package:zing/Service/RecentStores.dart';
 import 'package:zing/Widgets/Shared/zing_ios.dart';
 import 'package:zing/Widgets/Shared/zing_motion.dart';
 import 'package:zing/Cart/CartProvider.dart';
-import 'package:zing/config/env.dart';
 
 class StoreDetailScreen extends StatefulWidget {
   final Store store;
@@ -372,32 +370,23 @@ class _StoreDetailScreenState extends State<StoreDetailScreen> with SingleTicker
     }
   }
 
+  /// Route from the customer to the store, from the Node API (GET /directions)
+  /// so the Directions key stays on the server.
   Future<void> _getDirections() async {
     if (_userPosition == null) return;
-
-    String baseUrl = 'https://maps.googleapis.com/maps/api/directions/json?';
-    String origin = '${_userPosition!.latitude},${_userPosition!.longitude}';
-    String destination =
-        '${widget.store.location.latitude},${widget.store.location.longitude}';
-    const String apiKey = Env.googleDirectionsApiKey; // From .env
-    if (apiKey.isEmpty) {
-      debugPrint('GOOGLE_DIRECTIONS_API_KEY not set in .env; skipping directions.');
-      return;
-    }
-
-    final url = '$baseUrl'
-        'origin=$origin&destination=$destination&key=$apiKey';
-
-    final response = await http.get(Uri.parse(url));
-    if (response.statusCode == 200) {
-      Map<String, dynamic> data = jsonDecode(response.body);
-      if ((data['routes'] as List).isNotEmpty) {
-        var points = data['routes'][0]['overview_polyline']['points'];
+    try {
+      final data = await ApiClient.get('/directions', query: {
+        'origin': '${_userPosition!.latitude},${_userPosition!.longitude}',
+        'destination':
+            '${widget.store.location.latitude},${widget.store.location.longitude}',
+      });
+      final points = (data as Map?)?['points'] as String?;
+      if (points != null && points.isNotEmpty && mounted) {
         _decodePolyline(points);
         _updateCameraPosition();
       }
-    } else {
-      debugPrint('Error fetching directions');
+    } catch (e) {
+      debugPrint('Directions unavailable: $e');
     }
   }
 

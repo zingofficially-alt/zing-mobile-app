@@ -7,6 +7,7 @@ import 'package:zing/Service/ApiClient.dart';
 
 import '../Modal/ChatMessage.dart';
 import '../Service/ChatProvider.dart';
+import 'package:zing/Service/PresenceService.dart';
 
 class FullScreenImageView extends StatelessWidget {
   final String imageUrl;
@@ -98,6 +99,21 @@ class _ChatScreenState extends State<ChatScreen> {
         : Future.value();
 
     _chatId = widget.chatId;
+    PresenceService.ping();
+    _loadPresence();
+  }
+
+  /// "Last seen ..." of the other member of this chat.
+  Future<void> _loadPresence() async {
+    final id = _effectiveChatId;
+    if (id == null) {
+      setState(() => _cachedPresenceStatus = '');
+      return;
+    }
+    final seen =
+        await Provider.of<ChatProvider>(context, listen: false).partnerLastSeen(id);
+    if (!mounted) return;
+    setState(() => _cachedPresenceStatus = _formatLastSeen(seen));
   }
 
   @override
@@ -119,7 +135,8 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _pickImage() async {
-    final pickedFile = await _imagePicker.pickImage(source: ImageSource.gallery);
+    final pickedFile = await _imagePicker.pickImage(
+        source: ImageSource.gallery, imageQuality: 80, maxWidth: 1920);
     if (pickedFile != null) {
       final file = File(pickedFile.path);
 
@@ -242,7 +259,11 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
           ),
           const SizedBox(height: 2),
-
+          if (_cachedPresenceStatus.isNotEmpty)
+            Text(
+              _cachedPresenceStatus,
+              style: const TextStyle(color: Colors.black54, fontSize: 12),
+            ),
         ],
       ),
       centerTitle: false,
@@ -499,20 +520,43 @@ class _ChatScreenState extends State<ChatScreen> {
         ),
       );
     } else {
+      return FutureBuilder<String>(
+        future: Provider.of<ChatProvider>(context, listen: false).imageUrlFor(message.message),
+        builder: (context, snap) {
+          final url = snap.data;
+          if (url == null) {
+            return SizedBox(
+              width: 150,
+              height: 150,
+              child: Center(
+                child: snap.hasError
+                    ? const Icon(Icons.broken_image_outlined)
+                    : const CircularProgressIndicator(),
+              ),
+            );
+          }
+          return _buildNetworkImage(message, url);
+        },
+      );
+    }
+  }
+
+  Widget _buildNetworkImage(Message message, String url) {
+    {
       return GestureDetector(
         onTap: () {
           // Full screen
           Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (_) => FullScreenImageView(imageUrl: message.message),
+              builder: (_) => FullScreenImageView(imageUrl: url),
             ),
           );
         },
         child: Hero(
           tag: message.message,
           child: Image.network(
-            message.message,
+            url,
             width: 200,
             height: 200,
             fit: BoxFit.cover,

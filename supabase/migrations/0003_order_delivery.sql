@@ -5,14 +5,19 @@ alter table public.orders
 
 -- ---------------------------------------------------------------- storage policies
 -- Public buckets are readable by URL. Signed-in users upload; owners/admins manage.
+drop policy if exists "upload user images" on storage.objects;
 create policy "upload user images" on storage.objects for insert to authenticated
   with check (bucket_id in ('store-images','product-images','profile-images','chat-images'));
+drop policy if exists "admin uploads banners" on storage.objects;
 create policy "admin uploads banners" on storage.objects for insert to authenticated
   with check (bucket_id = 'banners' and public.is_admin());
+drop policy if exists "read chat images" on storage.objects;
 create policy "read chat images" on storage.objects for select to authenticated
   using (bucket_id = 'chat-images');
+drop policy if exists "manage own uploads" on storage.objects;
 create policy "manage own uploads" on storage.objects for update to authenticated
   using (owner_id = auth.uid()::text or public.is_admin());
+drop policy if exists "delete own uploads" on storage.objects;
 create policy "delete own uploads" on storage.objects for delete to authenticated
   using (owner_id = auth.uid()::text or public.is_admin());
 

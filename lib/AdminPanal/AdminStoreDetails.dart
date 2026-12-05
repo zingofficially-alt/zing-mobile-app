@@ -646,14 +646,14 @@ class _AdminStoreDetailScreenState extends State<AdminStoreDetailScreen> with Ti
               width: 50,
               height: 50,
               decoration: BoxDecoration(
-                color: payment.paymentStatus == 'Paid'
+                color: payment.paymentStatus == 'Completed'
                     ? Colors.green.withOpacity(0.2)
                     : Colors.red.withOpacity(0.2),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(
-                payment.paymentStatus == 'Paid' ? Icons.check_circle : Icons.pending,
-                color: payment.paymentStatus == 'Paid' ? Colors.green : Colors.red,
+                payment.paymentStatus == 'Completed' ? Icons.check_circle : Icons.pending,
+                color: payment.paymentStatus == 'Completed' ? Colors.green : Colors.red,
               ),
             ),
             const SizedBox(width: 16),
@@ -690,7 +690,7 @@ class _AdminStoreDetailScreenState extends State<AdminStoreDetailScreen> with Ti
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
-                color: payment.paymentStatus == 'Paid'
+                color: payment.paymentStatus == 'Completed'
                     ? Colors.green.withOpacity(0.2)
                     : Colors.red.withOpacity(0.2),
                 borderRadius: BorderRadius.circular(20),
@@ -698,7 +698,7 @@ class _AdminStoreDetailScreenState extends State<AdminStoreDetailScreen> with Ti
               child: Text(
                 payment.paymentStatus,
                 style: TextStyle(
-                  color: payment.paymentStatus == 'Paid' ? Colors.green : Colors.red,
+                  color: payment.paymentStatus == 'Completed' ? Colors.green : Colors.red,
                   fontWeight: FontWeight.bold,
                   fontSize: 12,
                 ),

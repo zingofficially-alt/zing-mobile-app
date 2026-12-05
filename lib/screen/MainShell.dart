@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:zing/Cart/CartProvider.dart';
 import 'package:zing/Cart/CartScreen.dart';
 import 'package:zing/Service/CoustomUserProvider.dart';
+import 'package:zing/Service/PresenceService.dart';
 import 'package:zing/Service/ThemeProvider.dart';
 import 'package:zing/screen/HomeScreen.dart';
 import 'package:zing/screen/SearchExploreScreen.dart';
@@ -20,8 +21,26 @@ class MainShell extends StatefulWidget {
   State<MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends State<MainShell> {
+class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   int _selectedIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    PresenceService.ping();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) PresenceService.ping();
+  }
 
   static const _tabs = [
     _Tab('Home', CupertinoIcons.house, CupertinoIcons.house_fill),
