@@ -60,11 +60,10 @@ android {
     }
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now,
-            // so `flutter run --release` works.
-            signingConfig = signingConfigs.debug
-            signingConfig = signingConfigs.release
+            // Play Store builds are signed with the key in android/key.properties.
+            // Without that file (test builds, CI), sign with the debug key so the
+            // APK still installs on a phone.
+            signingConfig = keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug
         }
     }
 }
