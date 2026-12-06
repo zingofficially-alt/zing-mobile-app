@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:zing/Modal/CoustomUser.dart';
 import 'package:zing/Service/ApiClient.dart';
+import 'package:zing/Service/PushService.dart';
 
 class CustomUserProvider with ChangeNotifier {
   CustomUser? currentUser;
@@ -273,6 +274,8 @@ class CustomUserProvider with ChangeNotifier {
 
   Future<void> signOut() async {
     try {
+      // Stop pushes to this phone while the session can still say whose it is.
+      await PushService.unregister();
       await _auth.signOut();
       currentUser = null;
       _payments = [];

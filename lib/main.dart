@@ -27,6 +27,7 @@ import 'package:zing/Service/ChatProvider.dart';
 import 'package:zing/Service/NotificationProvider.dart';
 import 'package:zing/Service/OfferProvider.dart';
 import 'package:zing/Service/OrderProvider.dart';
+import 'package:zing/Service/PushService.dart';
 import 'package:zing/Service/ThemeProvider.dart';
 import 'package:zing/Widgets/Shared/zing_motion.dart';
 import 'package:zing/screen/HelpSupportScreen.dart';
@@ -81,6 +82,9 @@ void main() async {
 
 
   await requestPermissions();
+
+  // Phone push (no-op unless the FIREBASE_* values are in .env).
+  await PushService.init();
 
   // First launch shows the onboarding once; afterwards go straight home.
   final prefs = await SharedPreferences.getInstance();

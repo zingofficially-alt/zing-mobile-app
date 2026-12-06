@@ -44,6 +44,7 @@ SQL lives in `supabase/migrations` and is applied in order:
 | `0007_close_remaining_gaps.sql` | Only approved Owners can create stores, only admins change `is_active` or delete orders, notifications can only be marked read |
 | `0008_accounts_and_store_access.sql` | Users cannot create or delete their own profile row, owner sign-up requests (`review_owner_request()`), upsert uploads work in public buckets, `set_store_access()` for admins |
 | `0009_history_limits_and_chat.sql` | Orders and payments survive store/account deletion, owners cannot set their registration fee, lapsed owners cannot edit products, value checks, indexes, `updated_at`, chat last seen, upload size/type limits |
+| `0010_push_notifications.sql` | `device_tokens`, `register_device()`, and a push for every new notification and chat message (sent through the Node API) |
 
 Apply one with the Supabase CLI, or `node server/scripts/db-apply.js supabase/migrations/0004_order_rules.sql`.
 
@@ -52,9 +53,33 @@ checks and reserves stock and adds the delivery fee, so the app cannot set a
 price. A customer can cancel only a Pending order; the store moves it one step
 at a time or cancels it, and cancelling puts the stock back.
 
-Notifications reach the app through Supabase Realtime. Phone push notifications
-while the app is closed are not built yet (they need an FCM/APNs sender such as
-an Edge Function that reads a device-token table).
+Notifications reach the open app through Supabase Realtime.
+
+### Phone push (app closed)
+
+Pushes go out through Firebase Cloud Messaging. Only messaging uses Firebase;
+all data stays on Supabase. Each new notification row and each chat message
+is sent by the database (pg_net) to the Node API's `POST /internal/push`, which
+sends it to the user's phones and forgets tokens that no longer work.
+
+1. Firebase console: create a project (or reuse one) and add an Android app
+   (package name from `android/app/build.gradle`) and an iOS app (bundle id).
+   For iOS, upload an APNs key under Project settings > Cloud Messaging.
+2. App `.env`: fill in the `FIREBASE_*` values from Project settings > General.
+   Without them the app builds and runs, just without push.
+3. Server (Railway): set `FCM_SERVICE_ACCOUNT` (Project settings > Service
+   accounts > Generate new private key; paste the JSON on one line or as
+   base64) and `PUSH_WEBHOOK_SECRET` (a random string of 16+ characters).
+4. Supabase: enable the `pg_net` extension, apply `0010`, then run in the SQL
+   editor:
+
+   ```sql
+   insert into private.push_config(url, secret)
+   values ('https://<your Railway URL>/internal/push', '<PUSH_WEBHOOK_SECRET>')
+   on conflict (id) do update set url = excluded.url, secret = excluded.secret;
+   ```
+
+The Settings switch "Notifications" turns push on or off for that phone.
 
 ## Server (Railway)
 
