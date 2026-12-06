@@ -1,0 +1,57 @@
+# Builds an installable Android test APK.
+#
+# The app's settings come from the repository secret APP_ENV, which holds the
+# whole contents of your .env file (see .env.example). Without it the APK still
+# builds, but the app stops at "Supabase config missing".
+#
+# Run it: GitHub > Actions > "Android test build" > Run workflow.
+# Download it: open the finished run > Artifacts > zing-test-apk.
+name: Android test build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # Pinned: Flutter 3.50+ needs Gradle 9.3.1 and Android Gradle Plugin 9,
+      # which this project has not moved to yet.
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+
+      - name: Write .env from the APP_ENV secret
+        env:
+          APP_ENV: ${{ secrets.APP_ENV }}
+        run: |
+          if [ -n "$APP_ENV" ]; then
+            printf '%s\n' "$APP_ENV" > .env
+          else
+            echo "::warning::APP_ENV secret is not set, so the app will not connect to Supabase."
+            cp .env.example .env
+          fi
+
+      - run: flutter pub get
+
+      - name: Build APK
+        run: flutter build apk --release --dart-define-from-file=.env --build-number=${{ github.run_number }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zing-test-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30
