@@ -1,7 +1,9 @@
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
+const crypto = require('crypto');
 const {z} = require('zod');
+const {readServiceAccount, createFcm} = require('./push');
 
 const LANGUAGES = ['en', 'ta', 'si'];
 const COORD = /^-?\d{1,2}(\.\d{1,8})?,-?\d{1,3}(\.\d{1,8})?$/;
@@ -23,6 +25,12 @@ const schemas = {
   directions: z.object({
     origin: z.string().regex(COORD, 'expected "lat,lng"'),
     destination: z.string().regex(COORD, 'expected "lat,lng"'),
+  }),
+  push: z.object({
+    user_id: z.uuid(),
+    title: z.string().max(200).default(''),
+    body: z.string().max(500).default(''),
+    data: z.record(z.string(), z.unknown()).default({}),
   }),
   translate: z.object({
     text: z.string().min(1).max(2000),
@@ -173,6 +181,47 @@ function createApp({admin, env = process.env, fetchImpl = globalThis.fetch, now 
     } catch (_) {
       res.status(502).json({error: 'Directions failed.'});
     }
+  });
+
+  // Phone push. Called by the database (pg_net, see 0010_push_notifications.sql)
+  // for each new notification or chat message, with the shared secret. Sends
+  // to every phone the user registered and forgets tokens FCM says are gone.
+  const serviceAccount = readServiceAccount(env.FCM_SERVICE_ACCOUNT);
+  const fcm = serviceAccount ? createFcm({serviceAccount, fetchImpl, now}) : null;
+  const secretMatches = (given) => {
+    const want = Buffer.from(env.PUSH_WEBHOOK_SECRET || '');
+    const got = Buffer.from(String(given || ''));
+    return want.length >= 16 && got.length === want.length && crypto.timingSafeEqual(got, want);
+  };
+
+  app.post('/internal/push', async (req, res) => {
+    if (!secretMatches(req.headers['x-push-secret'])) return res.status(401).json({error: 'unauthorized'});
+    if (!admin || !fcm) return res.status(503).json({error: 'Push is not configured.'});
+    const body = schemas.push.safeParse(req.body ?? {});
+    if (!body.success) return res.status(400).json({error: firstIssue(body.error)});
+    const {user_id, title, body: text, data} = body.data;
+
+    const {data: rows, error} = await admin.from('device_tokens').select('token').eq('user_id', user_id);
+    if (error) return res.status(500).json({error: 'Could not load devices.'});
+    const result = {sent: 0, removed: 0, failed: 0};
+    const gone = [];
+    for (const {token} of rows || []) {
+      let outcome;
+      try {
+        outcome = await fcm.send(token, {title, body: text, data});
+      } catch (e) {
+        console.error('push failed:', e.message);
+        outcome = 'failed';
+      }
+      if (outcome === 'sent') result.sent++;
+      else if (outcome === 'gone') gone.push(token);
+      else result.failed++;
+    }
+    if (gone.length) {
+      await admin.from('device_tokens').delete().in('token', gone);
+      result.removed = gone.length;
+    }
+    res.json(result);
   });
 
   // Malformed JSON and anything unexpected; never leak internals.

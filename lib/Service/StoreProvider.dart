@@ -56,8 +56,8 @@ class StoreProvider with ChangeNotifier {
     _notifyLater();
 
     try {
-      final rows = await _db.from('stores').select(kStoreSelect).order('created_at');
-      await fillStoreOwners(rows as List);
+      final rows = await _fetchAllStoreRows();
+      await fillStoreOwners(rows);
       final fetched = <Store>[];
       for (final row in rows) {
         try {
@@ -73,6 +73,26 @@ class StoreProvider with ChangeNotifier {
       isLoading = false;
       _notifyLater();
     }
+  }
+
+  /// Stores per request. The API returns at most 1,000 rows per request
+  /// (supabase/config.toml `max_rows`), so the list is read in pages and
+  /// nothing past the 1,000th store is silently dropped.
+  static const int storePageSize = 200;
+
+  Future<List<Map<String, dynamic>>> _fetchAllStoreRows() async {
+    final all = <Map<String, dynamic>>[];
+    for (var from = 0;; from += storePageSize) {
+      final page = await _db
+          .from('stores')
+          .select(kStoreSelect)
+          .order('created_at')
+          .order('id')
+          .range(from, from + storePageSize - 1);
+      all.addAll((page as List).cast<Map<String, dynamic>>());
+      if (page.length < storePageSize) break;
+    }
+    return all;
   }
 
   Future<List<Product>> fetchProductsForStore(String storeId) async {

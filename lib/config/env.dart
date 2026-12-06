@@ -16,6 +16,16 @@ class Env {
   /// Base URL of the Node API (Railway), e.g. https://api.zing.ipynb.site
   static const apiBaseUrl = String.fromEnvironment('API_BASE_URL');
 
+  /// Firebase project used only for phone push (Cloud Messaging). From the
+  /// Firebase console: Project settings > General > Your apps. Leave empty
+  /// to build without push.
+  static const firebaseApiKey = String.fromEnvironment('FIREBASE_API_KEY');
+  static const firebaseProjectId = String.fromEnvironment('FIREBASE_PROJECT_ID');
+  static const firebaseSenderId = String.fromEnvironment('FIREBASE_MESSAGING_SENDER_ID');
+  static const firebaseAndroidAppId = String.fromEnvironment('FIREBASE_ANDROID_APP_ID');
+  static const firebaseIosAppId = String.fromEnvironment('FIREBASE_IOS_APP_ID');
+  static const firebaseIosBundleId = String.fromEnvironment('FIREBASE_IOS_BUNDLE_ID');
+
   static bool get hasSupabaseConfig =>
       supabaseUrl.isNotEmpty && supabasePublishableKey.isNotEmpty;
 }

@@ -1388,7 +1388,7 @@ class _SettingsPageState extends State<SettingsPage> with SingleTickerProviderSt
                       child: FadeInAnimation(
                         child: _buildSwitchCard(
                           title: 'Notifications',
-                          subtitle: 'Order updates on this device',
+                          subtitle: 'Order and chat updates on this phone',
                           icon: Icons.notifications_outlined,
                           iconColor: cs.tertiary,
                           value: _notificationsEnabled,
@@ -1514,9 +1514,11 @@ class _SettingsPageState extends State<SettingsPage> with SingleTickerProviderSt
                           subtitle: 'Log out of your account',
                           icon: Icons.logout_outlined,
                           iconColor: ZingColors.warning,
-                          onTap: () {
-                            Supabase.instance.client.auth.signOut();
-                            Navigator.of(context).pushReplacementNamed('/login');
+                          onTap: () async {
+                            final navigator = Navigator.of(context);
+                            await PushService.unregister();
+                            await Supabase.instance.client.auth.signOut();
+                            navigator.pushReplacementNamed('/login');
                           },
                         ),
                       ),
