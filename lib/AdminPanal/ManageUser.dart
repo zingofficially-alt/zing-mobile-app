@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:provider/provider.dart';
-import 'package:zing/AdminPanal/UserDetails.dart';
+import 'package:zing/AdminPanal/USerDetails.dart';
 import '../Modal/CoustomUser.dart';
 import '../Service/CoustomUserProvider.dart';
 import '../Service/ThemeProvider.dart';

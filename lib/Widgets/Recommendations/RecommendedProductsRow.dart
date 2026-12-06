@@ -32,7 +32,7 @@ class RecommendedProductsRow extends StatelessWidget {
 
     // Resolve recommended products from IDs
     List<Product> products = recProvider.resolveProducts(
-        resultIds, storeProvider.stores);
+        resultIds, storeProvider.activeStores);
 
     // Fallback: shuffle context products
     if (!loading && products.isEmpty) {

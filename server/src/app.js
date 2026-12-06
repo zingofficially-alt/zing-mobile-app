@@ -4,6 +4,7 @@ const helmet = require('helmet');
 const {z} = require('zod');
 
 const LANGUAGES = ['en', 'ta', 'si'];
+const COORD = /^-?\d{1,2}(\.\d{1,8})?,-?\d{1,3}(\.\d{1,8})?$/;
 
 const schemas = {
   id: z.uuid(),
@@ -18,6 +19,10 @@ const schemas = {
     event_type: z.string().min(1).max(50),
     product_id: z.uuid().nullish(),
     store_id: z.uuid().nullish(),
+  }),
+  directions: z.object({
+    origin: z.string().regex(COORD, 'expected "lat,lng"'),
+    destination: z.string().regex(COORD, 'expected "lat,lng"'),
   }),
   translate: z.object({
     text: z.string().min(1).max(2000),
@@ -146,6 +151,27 @@ function createApp({admin, env = process.env, fetchImpl = globalThis.fetch, now 
       res.json({text});
     } catch (_) {
       res.status(502).json({error: 'Translation failed.'});
+    }
+  });
+
+  // Driving route from the customer to a store (Google Directions API), as an
+  // encoded polyline. The key lives only on this server.
+  app.get('/directions', requireUser, limit('directions', 30, 60_000), async (req, res) => {
+    const q = schemas.directions.safeParse(req.query ?? {});
+    if (!q.success) return res.status(400).json({error: firstIssue(q.error)});
+    const key = env.GOOGLE_DIRECTIONS_API_KEY;
+    if (!key) return res.status(503).json({error: 'Directions are not configured.'});
+    const url = new URL('https://maps.googleapis.com/maps/api/directions/json');
+    url.searchParams.set('origin', q.data.origin);
+    url.searchParams.set('destination', q.data.destination);
+    url.searchParams.set('key', key);
+    try {
+      const r = await fetchImpl(url.toString());
+      if (!r.ok) return res.status(502).json({error: 'Directions failed.'});
+      const json = await r.json();
+      res.json({points: json?.routes?.[0]?.overview_polyline?.points ?? null});
+    } catch (_) {
+      res.status(502).json({error: 'Directions failed.'});
     }
   });
 

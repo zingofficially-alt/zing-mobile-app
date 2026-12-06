@@ -23,7 +23,7 @@ class FavouriteStoreScreen extends StatelessWidget {
     final storeProvider = Provider.of<StoreProvider>(context);
     final user = userProvider.user;
     final ids = user?.favorites ?? const <String>[];
-    final stores = storeProvider.stores.where((s) => ids.contains(s.id)).toList();
+    final stores = storeProvider.activeStores.where((s) => ids.contains(s.id)).toList();
 
     return ZingLargeTitlePage(
       title: 'Favourites',

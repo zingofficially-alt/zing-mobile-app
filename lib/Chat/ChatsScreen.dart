@@ -2,6 +2,7 @@ import 'package:zing/Modal/types.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart'; // For date formatting
 import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
 // Adjust imports as needed
 import 'package:zing/Modal/CoustomUser.dart';
@@ -176,7 +177,9 @@ class _OwnerChatListScreenState extends State<OwnerChatListScreen>
                               MaterialPageRoute(
                                 builder: (context) => ChatScreen(
                                   chatId: chat['chatId'],
-                                  userId: widget.store.id!,
+                                  // The owner writes as themself: messages need
+                                  // sender_id = the signed-in user (not the store id).
+                                  userId: Supabase.instance.client.auth.currentUser?.id ?? '',
                                   storeId: widget.store.id!,
                                   // We'll set the "storeName" in ChatScreen to the user's name
                                   // because from the store's perspective, they're chatting with that user.

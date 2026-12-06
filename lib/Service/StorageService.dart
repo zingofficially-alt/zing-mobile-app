@@ -19,7 +19,7 @@ class StorageService {
 
   /// Uploads [file] to [bucket]/[path] (overwriting) and returns its URL.
   /// Public buckets return a public URL; the private chat bucket returns a
-  /// long-lived signed URL.
+  /// short-lived signed URL (store the path, not this URL).
   static Future<String> uploadFile(String bucket, String path, File file) async {
     await _db.storage.from(bucket).upload(path, file,
         fileOptions: const FileOptions(upsert: true, contentType: 'image/jpeg'));
@@ -38,7 +38,7 @@ class StorageService {
 
   static Future<String> _urlFor(String bucket, String path) async {
     if (bucket == Buckets.chat) {
-      return _db.storage.from(bucket).createSignedUrl(path, 60 * 60 * 24 * 365);
+      return _db.storage.from(bucket).createSignedUrl(path, 60 * 60);
     }
     return _db.storage.from(bucket).getPublicUrl(path);
   }
