@@ -245,7 +245,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
   }
 
   String? _validateEmail(String? value) {
-    final RegExp emailRegex = RegExp(r"^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$");
+    final RegExp emailRegex = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$');
     if (value == null || value.isEmpty) {
       return 'Email cannot be empty';
     } else if (!emailRegex.hasMatch(value)) {

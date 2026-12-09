@@ -311,7 +311,7 @@ class _AddAdminScreenState extends State<AddAdminScreen> with SingleTickerProvid
           return 'Please enter an email address';
         }
         // Basic email validation
-        if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(value)) {
+        if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$').hasMatch(value)) {
           return 'Please enter a valid email address';
         }
         return null;
