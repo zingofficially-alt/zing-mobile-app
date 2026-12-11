@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -199,7 +198,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen>
     emailController.addListener(() {
       if (mounted) {
         setState(() {
-          _emailValid = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$')
+          _emailValid = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$')
               .hasMatch(emailController.text.trim());
         });
       }
@@ -476,7 +475,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen>
       return false;
     }
 
-    if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(email)) {
+    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$').hasMatch(email)) {
       _showValidationError("Please enter a valid email");
       return false;
     }
@@ -522,12 +521,9 @@ class _CreateAccountScreenState extends State<CreateAccountScreen>
 
     if (isLoading || _isValidating) return;
 
-    // Check network connectivity first
-    if (!await _checkNetworkConnectivity()) {
-      _showValidationError("No internet connection. Please check your network.");
-      HapticFeedback.heavyImpact();
-      return;
-    }
+    // No separate connectivity probe here: a DNS lookup of google.com fails
+    // on web and on networks that block it, which blocked sign-up entirely.
+    // A real network problem surfaces as an auth error with a clear message.
 
     _buttonController.forward();
     await Future.delayed(const Duration(milliseconds: 150));
@@ -696,20 +692,40 @@ class _CreateAccountScreenState extends State<CreateAccountScreen>
         throw Exception("Failed to create user account - user is null");
       }
 
-      // With a session (email confirmation off) make sure the profile is complete.
-      if (response.session != null) await _saveProfile();
+      final ownerNote =
+          _wantsOwner ? ' An admin will review your store owner request.' : '';
 
-      if (mounted) {
+      if (response.session != null) {
+        // Email confirmation is off: the user is signed in now.
+        await _saveProfile();
+        if (!mounted) return;
         setState(() => isLoading = false);
-        _showSuccessMessage("Account created successfully! Please check your email for verification."
-            "${_wantsOwner ? ' An admin will review your store owner request.' : ''}");
-
+        _showSuccessMessage("Account created successfully!$ownerNote");
         await Future.delayed(const Duration(milliseconds: 1500));
-
-        if (mounted) {
-          Navigator.pushReplacementNamed(context, '/home');
-        }
+        if (mounted) Navigator.pushReplacementNamed(context, '/home');
+        return;
       }
+
+      // Email confirmation is on: there is no session until the user clicks
+      // the link in the email. Going to /home here left them signed out.
+      if (user.identities != null && user.identities!.isEmpty) {
+        // Supabase returns a user with no identities when the email is taken
+        // (it hides this to stop account probing).
+        if (!mounted) return;
+        setState(() {
+          isLoading = false;
+          _errorMessage = 'This email is already registered. Please sign in instead.';
+        });
+        HapticFeedback.heavyImpact();
+        return;
+      }
+      if (!mounted) return;
+      setState(() => isLoading = false);
+      _showSuccessMessage(
+          "Account created! We sent a link to ${emailController.text.trim()}. "
+          "Open it to confirm your email, then sign in.$ownerNote");
+      await Future.delayed(const Duration(milliseconds: 2500));
+      if (mounted) Navigator.pushReplacementNamed(context, '/login');
 
     } on AuthException catch (e) {
       if (!mounted) return;
@@ -786,15 +802,6 @@ class _CreateAccountScreenState extends State<CreateAccountScreen>
       } else {
         HapticFeedback.mediumImpact();
       }
-    }
-  }
-
-  Future<bool> _checkNetworkConnectivity() async {
-    try {
-      final result = await InternetAddress.lookup('google.com');
-      return result.isNotEmpty && result[0].rawAddress.isNotEmpty;
-    } catch (_) {
-      return false;
     }
   }
 
@@ -1623,7 +1630,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen>
               if (value == null || value.isEmpty) {
                 return "Email is required";
               }
-              if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(value)) {
+              if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$').hasMatch(value)) {
                 return "Please enter a valid email";
               }
               return null;

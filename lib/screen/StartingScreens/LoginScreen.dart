@@ -29,6 +29,20 @@ String authErrorMessage(AuthException e) {
   if (code == 'user_already_exists' || code == 'email_exists') {
     return 'This email is already registered. Please sign in instead.';
   }
+  // Supabase's built-in email sender only mails the project's own team
+  // members, and allows a few emails an hour. Other addresses fail sign-up.
+  if (code == 'email_address_not_authorized' ||
+      msg.contains('not authorized') ||
+      msg.contains('error sending confirmation') ||
+      msg.contains('sending confirmation email')) {
+    return 'We could not send the confirmation email right now. Please try again later or contact support.';
+  }
+  if (code == 'email_address_invalid') {
+    return 'This email address is not accepted. Please use a different one.';
+  }
+  if (code == 'signup_disabled' || code == 'email_provider_disabled') {
+    return 'New sign-ups are turned off at the moment. Please try again later.';
+  }
   if (code == 'weak_password') {
     return 'Password is too weak. Use at least 6 characters.';
   }

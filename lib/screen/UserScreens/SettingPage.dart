@@ -457,7 +457,7 @@ class _SettingsPageState extends State<SettingsPage> with SingleTickerProviderSt
                             if (value == null || value.isEmpty) {
                               return 'Please enter your new email';
                             }
-                            final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
+                            final emailRegex = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$');
                             if (!emailRegex.hasMatch(value)) {
                               return 'Please enter a valid email address';
                             }
