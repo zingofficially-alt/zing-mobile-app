@@ -1,0 +1,5 @@
+const C='zing-proto-v1';
+const FILES=['./','index.html','app.js','icons.js','splash.json','manifest.webmanifest','img/headphones.jpg','img/fashion.jpg','img/grocery.jpg','img/electronics.jpg','img/boutique.jpg','img/bakery.jpg','img/serum.jpg','img/coffee.jpg','img/smartwatch.jpg','img/denim.jpg','img/sneaker.jpg','icons/icon-192.png'];
+self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
+self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request).then(res=>{if(res.ok&&(new URL(e.request.url).origin===location.origin||e.request.url.includes('fonts.')||e.request.url.includes('cdnjs'))){const cl=res.clone();caches.open(C).then(c=>c.put(e.request,cl))}return res}).catch(()=>caches.match('index.html'))))});
