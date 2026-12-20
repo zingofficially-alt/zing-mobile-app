@@ -52,7 +52,15 @@ test('health works without a login', async (t) => {
   const s = await start(); t.after(s.close);
   const r = await s.call('GET', '/health');
   assert.equal(r.status, 200);
-  assert.deepEqual(r.json, {ok: true, supabase: true});
+  assert.deepEqual(r.json, {ok: true, supabase: true, features: {translate: false, directions: false, push: false}});
+});
+
+test('health says which optional keys are set, without their values', async (t) => {
+  const s = await start({env: {GOOGLE_DIRECTIONS_API_KEY: 'dir-key', FCM_SERVICE_ACCOUNT: '{}', PUSH_WEBHOOK_SECRET: 'x'.repeat(20)}});
+  t.after(s.close);
+  const r = await s.call('GET', '/health');
+  assert.deepEqual(r.json.features, {translate: false, directions: true, push: true});
+  assert.ok(!JSON.stringify(r.json).includes('dir-key'));
 });
 
 test('routes refuse a missing or bad token', async (t) => {
@@ -65,7 +73,7 @@ test('routes refuse a missing or bad token', async (t) => {
 test('without a Supabase client the routes answer 503, not a crash', async (t) => {
   const s = await start({noAdmin: true}); t.after(s.close);
   assert.equal((await s.call('GET', '/recommendations', {token: 'userToken'})).status, 503);
-  assert.deepEqual((await s.call('GET', '/health')).json, {ok: true, supabase: false});
+  assert.deepEqual((await s.call('GET', '/health')).json, {ok: true, supabase: false, features: {translate: false, directions: false, push: false}});
 });
 
 test('a user can delete their own account but not someone else\'s', async (t) => {

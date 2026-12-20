@@ -107,6 +107,9 @@ void main() async {
         ChangeNotifierProvider(create: (_) => RecommendationProvider()),
         ChangeNotifierProvider(create: (_) => NotificationProvider()..startListening()),
         ChangeNotifierProvider.value(value: Wishlist.i..load()),
+        // Pushed admin / owner detail screens read these too, so they live above the Navigator.
+        ChangeNotifierProvider.value(value: AdminData.i),
+        ChangeNotifierProvider.value(value: OwnerData.i),
         ChangeNotifierProvider.value(value: Here.i),
         // Owner and admin screens are pushed as separate routes, so their data must
         // be reachable from the root rather than from the start screens only.
@@ -118,14 +121,44 @@ void main() async {
   );
 }
 
-class Zing extends StatelessWidget {
+final GlobalKey<NavigatorState> rootNavigator = GlobalKey<NavigatorState>();
+
+class Zing extends StatefulWidget {
   final bool showOnboarding;
   const Zing({super.key, this.showOnboarding = false});
 
   @override
+  State<Zing> createState() => _ZingState();
+}
+
+class _ZingState extends State<Zing> {
+  StreamSubscription<AuthState>? _authSub;
+
+  @override
+  void initState() {
+    super.initState();
+    // The reset link in the email opens the app through the auth deep link.
+    // Supabase then reports passwordRecovery, and we ask for a new password.
+    _authSub = Supabase.instance.client.auth.onAuthStateChange.listen((s) {
+      if (s.event == AuthChangeEvent.passwordRecovery) {
+        rootNavigator.currentState
+            ?.push(MaterialPageRoute(builder: (_) => const V2ResetPassword()));
+      }
+    }, onError: (_) {});
+  }
+
+  @override
+  void dispose() {
+    _authSub?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final showOnboarding = widget.showOnboarding;
     final themeProvider = Provider.of<ThemeProvider>(context);
     return MaterialApp(
+      navigatorKey: rootNavigator,
       themeMode: themeProvider.themeMode,
       theme: themeProvider.lightTheme,
       darkTheme: themeProvider.darkTheme,

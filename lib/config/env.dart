@@ -26,10 +26,16 @@ class Env {
   static const firebaseIosAppId = String.fromEnvironment('FIREBASE_IOS_APP_ID');
   static const firebaseIosBundleId = String.fromEnvironment('FIREBASE_IOS_BUNDLE_ID');
 
-  /// Deep link Supabase sends users back to after Google / Apple sign-in,
-  /// e.g. `com.zing.app://login-callback`. Leave empty to hide social sign-in
-  /// behind a "not set up yet" message.
+  /// Deep link Supabase sends users back to after Google / Apple sign-in.
+  /// Set it (to [authCallbackUrl]) once the providers are turned on in
+  /// Supabase; while empty the social buttons say "not set up yet".
   static const oauthRedirectUrl = String.fromEnvironment('OAUTH_REDIRECT_URL');
+
+  /// The app's own auth deep link (registered in AndroidManifest.xml and
+  /// Info.plist). Password reset emails and social sign-in come back here.
+  /// Add it under Supabase > Authentication > URL Configuration > Redirect URLs.
+  static const defaultAuthCallbackUrl = 'com.zingmarketingmastery.zing://login-callback';
+  static String get authCallbackUrl => oauthRedirectUrl.isNotEmpty ? oauthRedirectUrl : defaultAuthCallbackUrl;
 
   static bool get hasSupabaseConfig =>
       supabaseUrl.isNotEmpty && supabasePublishableKey.isNotEmpty;
