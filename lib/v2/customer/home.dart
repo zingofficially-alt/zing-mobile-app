@@ -13,6 +13,7 @@ import 'package:zing/Service/StoreProvider.dart';
 import '../kit/kit.dart';
 import '../routes.dart';
 import 'common.dart';
+import 'profile.dart';
 import 'explore.dart';
 import 'inbox.dart';
 import 'product.dart';
@@ -119,7 +120,9 @@ class _V2HomeState extends State<V2Home> {
           const SizedBox(width: 10),
           Expanded(
             child: GestureDetector(
-              onTap: () => Navigator.of(context).pushNamed(user == null ? V2Routes.signIn : '/v2/editProfile'),
+              onTap: () => user == null
+                  ? Navigator.of(context).pushNamed(V2Routes.signIn)
+                  : Navigator.of(context).push(MaterialPageRoute(builder: (_) => const V2EditProfile())),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('Deliver to', style: ZT.caption.copyWith(color: c.heroTextMuted)),
                 Row(children: [
