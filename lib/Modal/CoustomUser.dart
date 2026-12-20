@@ -558,6 +558,9 @@ class Product {
   final double? discount;
   final int quantity;
 
+  /// When the product was added (null for order snapshots).
+  final DateTime? createdAt;
+
   Product({
     required this.id,
     required this.name,
@@ -568,6 +571,7 @@ class Product {
     this.isAvailable = true,
     this.discount,
     this.quantity = 0,
+    this.createdAt,
   });
 
   /// A product can be bought only when the owner marked it available and
@@ -606,6 +610,7 @@ class Product {
         isAvailable: r['is_available'] ?? true,
         discount: _num(r['discount']),
         quantity: r['quantity'] ?? 0,
+        createdAt: r['created_at'] == null ? null : DateTime.tryParse(r['created_at'].toString())?.toLocal(),
       );
 
   /// Snapshot map (order line items).

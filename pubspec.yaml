@@ -94,6 +94,7 @@ flutter:
   assets:
       - assets/images/icon.png
       - assets/images/
+      - assets/images/v2/
 
 
 
