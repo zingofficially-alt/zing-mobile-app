@@ -9,6 +9,7 @@ import '../customer/common.dart';
 import '../kit/kit.dart';
 import 'admin_data.dart';
 import 'more.dart';
+import 'receipts.dart';
 import 'shell.dart';
 import 'users.dart';
 
@@ -115,6 +116,11 @@ class _V2AdminOverviewState extends State<V2AdminOverview> {
           _attn(context, LucideIcons.userPlus, ZTone.warning, 'Owner requests',
               requests.isEmpty ? 'No new requests' : '${requests.take(2).map((u) => u.name.split(' ').first).join(' and ')} want to sell on ZING',
               requests.length, () => AdminTab.i.go(1)),
+          _attn(context, LucideIcons.fileText, ZTone.warning, 'Payment receipts',
+              d.pendingReceipts.isEmpty ? 'No receipts to check' : 'Approve to turn stores back on',
+              d.pendingReceipts.length,
+              () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => ChangeNotifierProvider.value(value: d, child: const V2AdminReceipts())))),
           _attn(context, LucideIcons.calendarX, ZTone.error, 'Expired subscriptions',
               'Hidden from shoppers until they renew', expired, () => AdminTab.i.go(2)),
           _attn(context, LucideIcons.hourglass, ZTone.info, 'Pending for 24h+',

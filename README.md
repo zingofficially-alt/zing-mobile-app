@@ -45,6 +45,7 @@ SQL lives in `supabase/migrations` and is applied in order:
 | `0008_accounts_and_store_access.sql` | Users cannot create or delete their own profile row, owner sign-up requests (`review_owner_request()`), upsert uploads work in public buckets, `set_store_access()` for admins |
 | `0009_history_limits_and_chat.sql` | Orders and payments survive store/account deletion, owners cannot set their registration fee, lapsed owners cannot edit products, value checks, indexes, `updated_at`, chat last seen, upload size/type limits |
 | `0010_push_notifications.sql` | `device_tokens`, `register_device()`, and a push for every new notification and chat message (sent through the Node API) |
+| `0011_receipts_admin_alerts_currency.sql` | Currency LKR, `payment_receipts` + private `payment-receipts` bucket and `review_payment_receipt()`, admin notifications (owner requests, new stores, receipts, daily summary), `run_daily_jobs()` (access reminders, expiry, summary) |
 
 Apply one with the Supabase CLI, or `node server/scripts/db-apply.js supabase/migrations/0004_order_rules.sql`.
 
@@ -81,6 +82,37 @@ sends it to the user's phones and forgets tokens that no longer work.
 
 The Settings switch "Notifications" turns push on or off for that phone.
 
+### Store access payments
+
+Owners pay the access fee by bank transfer, then upload a photo of the
+receipt on Renew access. Admins see it under More > Payment receipts (and in
+Needs attention on Overview). Approving it records a payment and turns the
+store on for 30 days; rejecting it sends the owner the reason.
+
+`run_daily_jobs()` runs once a day: it reminds owners 3 days before access
+ends, hides stores whose access ran out and tells the owner, and sends admins
+a daily summary. pg_cron schedules it at 01:00 UTC when the extension is on;
+the Node API also calls it hourly (it does nothing if today's run is done), so
+it still runs without pg_cron. Set `DAILY_JOBS=off` on Railway to stop that.
+
+### Sign-in setup in the Supabase dashboard
+
+These are dashboard settings, not code:
+
+1. **Password reset and social sign-in link.** Authentication > URL
+   Configuration > Redirect URLs: add
+   `com.zingmarketingmastery.zing://login-callback`. The reset email then
+   opens the app on "Choose a new password".
+2. **Google / Apple.** Authentication > Providers: turn on Google (client IDs
+   from Google Cloud) and Apple (Services ID and key from Apple Developer).
+   Then set `OAUTH_REDIRECT_URL=com.zingmarketingmastery.zing://login-callback`
+   in the app `.env`; the Google and Apple buttons only show when it is set.
+3. **Phone codes.** Authentication > Providers > Phone: turn it on and pick an
+   SMS provider (Twilio, MessageBird, Vonage or Textlocal) with its keys. Until
+   then phone sign-in cannot send codes.
+4. **Email.** The built-in mailer only sends to team members and a few emails
+   an hour. Add your own SMTP under Authentication > Emails before launch.
+
 ## Server (Railway)
 
 `server/` is a small Express API for the jobs that need admin rights or a
@@ -97,7 +129,9 @@ Deploy on Railway:
    (`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are required; the server
    exits at start-up if they are missing).
 3. Put the public URL in the app's `.env` as `API_BASE_URL` and rebuild the app.
-4. Check `GET <url>/health` returns `{"ok":true,"supabase":true}`.
+4. Check `GET <url>/health` returns `{"ok":true,"supabase":true,...}`. Its
+   `features` object says which optional keys are set (`translate`,
+   `directions`, `push`) without showing their values.
 
 ## Tests
 
@@ -110,7 +144,8 @@ Deploy on Railway:
 The SQL suites cover order pricing, stock and cancellation, store expiry,
 profile privacy, upload rules, the permission gaps closed in `0007`, the
 account and store-access rules in `0008` and the history, limits and chat
-rules in `0009`. They
+rules in `0009`, push in `0010` and receipts, admin alerts and daily jobs in
+`0011`. They
 run on plain Postgres, so they do not prove behaviour on a real Supabase
 project (PostgREST, Realtime, the storage API, pg_cron): check those on a
 staging project before going live.

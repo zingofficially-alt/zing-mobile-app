@@ -1,6 +1,8 @@
 // Store owner v2 · Subscription & Access: the owner entry point that decides
 // which screen to show (start your business, access required, renew access,
 // request pending), and those screens.
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -250,7 +252,7 @@ class V2AccessRequired extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('What to do next', style: ZT.titleS.copyWith(color: c.text)),
             step(1, 'Pay the access fee to the ZING bank account'),
-            step(2, 'Send your payment receipt to support'),
+            step(2, 'Upload a photo of the payment receipt'),
             step(3, 'Your store goes live again once approved'),
           ]),
         ),
@@ -339,27 +341,14 @@ class V2RenewAccess extends StatelessWidget {
             if (d.registrationFee > 0) copyRow('Amount', d.registrationFee.toStringAsFixed(0)),
           ]),
         ),
-        Container(
-          margin: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: c.infoSoft, borderRadius: BorderRadius.circular(20)),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(LucideIcons.fileText, size: 18, color: c.info),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                  'Send your payment receipt to activate access. We will turn your store back on once it is checked.',
-                  style: ZT.bodyS.copyWith(color: c.info)),
-            ),
-          ]),
-        ),
+        const _ReceiptCard(),
         const ZSection('Contact support', top: 24),
         ZGroup([
-          ZRow(LucideIcons.messageCircle, 'Send receipt on WhatsApp', sub: BusinessConfig.supportWhatsAppDisplay,
+          ZRow(LucideIcons.messageCircle, 'WhatsApp support', sub: BusinessConfig.supportWhatsAppDisplay,
               onTap: () => launchUrl(
                   Uri.parse('https://wa.me/$wa?text=${Uri.encodeComponent('Payment receipt for ${d.store?.name ?? 'my store'}')}'),
                   mode: LaunchMode.externalApplication)),
-          ZRow(LucideIcons.mail, 'Email receipt', sub: BusinessConfig.supportEmail,
+          ZRow(LucideIcons.mail, 'Email support', sub: BusinessConfig.supportEmail,
               onTap: () => launchUrl(Uri.parse(
                   'mailto:${BusinessConfig.supportEmail}?subject=${Uri.encodeComponent('Store access payment')}'))),
           ZRow(LucideIcons.phone, 'Call support', sub: BusinessConfig.supportPhoneDisplay,
@@ -368,4 +357,102 @@ class V2RenewAccess extends StatelessWidget {
       ],
     );
   }
+}
+
+// ------------------------------------------------------------ receipt upload
+
+/// Upload the transfer receipt from the phone. Shows the state of the last
+/// receipt: waiting for a check, or rejected with the admin's reason.
+class _ReceiptCard extends StatefulWidget {
+  const _ReceiptCard();
+  @override
+  State<_ReceiptCard> createState() => _ReceiptCardState();
+}
+
+class _ReceiptCardState extends State<_ReceiptCard> {
+  File? _photo;
+  bool _busy = false;
+  String? _err;
+
+  Future<void> _pick() async {
+    final f = await pickPhoto(context, title: 'Add your receipt');
+    if (f != null) setState(() => _photo = f);
+  }
+
+  Future<void> _send() async {
+    final f = _photo;
+    if (f == null) {
+      setState(() => _err = 'Add a photo of the receipt first.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _err = null;
+    });
+    try {
+      await OwnerData.i.sendReceipt(f);
+      if (!mounted) return;
+      setState(() => _photo = null);
+      zToast(context, 'Receipt sent. We\u2019ll let you know once it\u2019s checked.');
+    } catch (e) {
+      if (mounted) setState(() => _err = friendlyError(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = ZC.of(context);
+    final r = OwnerData.i.receipt;
+    Widget banner(IconData icon, Color fg, Color bg, String text) => Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(icon, size: 18, color: fg),
+            const SizedBox(width: 10),
+            Expanded(child: Text(text, style: ZT.bodyS.copyWith(color: fg))),
+          ]),
+        );
+    return ZCard(
+      margin: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const ZIconTile(LucideIcons.fileText),
+          const SizedBox(width: 12),
+          Expanded(child: Text('Payment receipt', style: ZT.titleS.copyWith(color: c.text))),
+          if (r != null && r.pending) const ZPill('Being checked', tone: ZTone.warning),
+        ]),
+        const SizedBox(height: 12),
+        if (r != null && r.pending)
+          banner(LucideIcons.clock, c.info, c.infoSoft,
+              'We got your receipt on ${dayMonthYearShort(r.at)}. Your store turns on as soon as an admin approves it.')
+        else ...[
+          if (r != null && r.rejected) ...[
+            banner(LucideIcons.circleAlert, c.error, c.errorSoft,
+                'Your last receipt was not accepted${r.reason != null && r.reason!.isNotEmpty ? ': ${r.reason}' : '.'} Please send a clearer photo or the right receipt.'),
+            const SizedBox(height: 12),
+          ],
+          PhotoBox(
+            file: _photo,
+            onTap: _pick,
+            title: 'Add a photo of the receipt',
+            sub: 'Camera or gallery',
+            height: 160,
+          ),
+          if (_err != null) ...[
+            const SizedBox(height: 8),
+            Text(_err!, style: ZT.bodyS.copyWith(color: c.error)),
+          ],
+          const SizedBox(height: 12),
+          ZButton('Send receipt', icon: LucideIcons.send, loading: _busy, onPressed: _busy ? null : _send),
+        ],
+      ]),
+    );
+  }
+}
+
+String dayMonthYearShort(DateTime d) {
+  const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return '${d.day} ${m[d.month - 1]} ${d.year}';
 }

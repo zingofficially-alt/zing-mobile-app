@@ -1,6 +1,7 @@
 require('dotenv').config({quiet: true});
 const {createClient} = require('@supabase/supabase-js');
 const {createApp} = require('./app');
+const {startDailyJobs} = require('./daily');
 
 const {SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, PORT = 3000} = process.env;
 
@@ -15,3 +16,6 @@ if (missing.length) {
 const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {auth: {persistSession: false}});
 
 createApp({admin}).listen(PORT, () => console.log(`zing-server listening on :${PORT}`));
+
+// Store access reminders and expiry, admin summary (skipped when pg_cron already ran them today).
+if (process.env.DAILY_JOBS !== 'off') startDailyJobs(admin);

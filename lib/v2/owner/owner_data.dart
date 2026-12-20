@@ -30,6 +30,22 @@ class OwnerChat {
   CustomUser? customer;
 }
 
+/// A bank transfer receipt the owner sent from the app (payment_receipts).
+class OwnerReceipt {
+  OwnerReceipt.fromRow(Map<String, dynamic> r)
+      : id = r['id'].toString(),
+        status = (r['status'] as String?) ?? 'Pending',
+        reason = r['reject_reason'] as String?,
+        amount = ((r['amount'] as num?) ?? 0).toDouble(),
+        at = DateTime.parse(r['created_at'] as String).toLocal();
+  final String id, status;
+  final String? reason;
+  final double amount;
+  final DateTime at;
+  bool get pending => status == 'Pending';
+  bool get rejected => status == 'Rejected';
+}
+
 class OwnerData extends ChangeNotifier {
   OwnerData._();
   static final OwnerData i = OwnerData._();
@@ -44,6 +60,8 @@ class OwnerData extends ChangeNotifier {
   DateTime? lastPaidAt;
   double registrationFee = 0;
   String currency = 'LKR';
+  /// The newest receipt the owner sent, if any.
+  OwnerReceipt? receipt;
 
   bool loading = true;
   Object? error;
@@ -97,6 +115,7 @@ class OwnerData extends ChangeNotifier {
       final settings = await _db.from('app_settings').select().eq('id', 'default').maybeSingle();
       registrationFee = ((settings?['registration_amount']) as num?)?.toDouble() ?? 0;
       currency = (settings?['currency'] as String?) ?? 'LKR';
+      await loadReceipt(notify: false);
       if (store != null) {
         await Future.wait([loadProducts(notify: false), loadOrders(notify: false), loadChats(notify: false)]);
       }
@@ -118,6 +137,53 @@ class OwnerData extends ChangeNotifier {
   }
 
   // ------------------------------------------------------------------ store
+
+  // ---------------------------------------------------------------- receipts
+
+  Future<void> loadReceipt({bool notify = true}) async {
+    final uid = _db.auth.currentUser?.id;
+    if (uid == null) return;
+    try {
+      final r = await _db
+          .from('payment_receipts')
+          .select()
+          .eq('user_id', uid)
+          .order('created_at', ascending: false)
+          .limit(1);
+      receipt = (r as List).isEmpty ? null : OwnerReceipt.fromRow(r.first);
+    } on PostgrestException {
+      // The receipts table comes with migration 0011. Until it is applied the
+      // screen falls back to the WhatsApp / email rows.
+      receipt = null;
+    }
+    if (notify) notifyListeners();
+  }
+
+  /// Uploads the receipt photo to the private payment-receipts bucket and
+  /// queues it for an admin to check.
+  Future<void> sendReceipt(File f, {String note = ''}) async {
+    final uid = _db.auth.currentUser?.id;
+    if (uid == null) throw const AuthException('Sign in again to send your receipt.');
+    final path = '$uid/${DateTime.now().millisecondsSinceEpoch}.jpg';
+    await _db.storage
+        .from('payment-receipts')
+        .upload(path, f, fileOptions: const FileOptions(contentType: 'image/jpeg'));
+    try {
+      await _db.from('payment_receipts').insert({
+        'amount': registrationFee,
+        'image_path': path,
+        if (store?.id != null) 'store_id': store!.id,
+        if (note.trim().isNotEmpty) 'note': note.trim(),
+      });
+    } on PostgrestException catch (e) {
+      await _db.storage.from('payment-receipts').remove([path]).catchError((_) => <FileObject>[]);
+      if (e.code == '23505') {
+        throw Exception('You already have a receipt waiting to be checked.');
+      }
+      rethrow;
+    }
+    await loadReceipt();
+  }
 
   Future<String> uploadStorePhoto(File f) =>
       StorageService.uploadFile(Buckets.store, 'stores/${DateTime.now().millisecondsSinceEpoch}.jpg', f);
