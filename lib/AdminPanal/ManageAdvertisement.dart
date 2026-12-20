@@ -1,3 +1,4 @@
+import 'package:zing/Service/local_image.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'dart:io';
@@ -333,8 +334,8 @@ class _ManageAdvertisementsPageState extends State<ManageAdvertisementsPage> wit
       children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(11),
-          child: Image.file(
-            _selectedImage!,
+          child: Image(
+            image: localImage(_selectedImage!),
             fit: BoxFit.cover,
           ),
         ),

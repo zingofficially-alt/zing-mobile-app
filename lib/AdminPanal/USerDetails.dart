@@ -647,7 +647,7 @@ class UserDetailsPage extends StatelessWidget {
               borderRadius: BorderRadius.circular(20),
             ),
             child: Text(
-              '\$${product.price.toStringAsFixed(2)}',
+              'Rs ${product.price.toStringAsFixed(2)}',
               style: TextStyle(
                 color: ZingColors.success,
                 fontWeight: FontWeight.bold,

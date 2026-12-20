@@ -13,6 +13,7 @@ import 'dart:async';
 
 import 'package:zing/Cart/CartProvider.dart';
 import 'package:zing/config/env.dart';
+import 'package:zing/config/maps_loader.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zing/Service/AdvertisementProvider.dart';
 import 'package:zing/Service/RecommendationProvider.dart';
@@ -29,6 +30,8 @@ import 'package:zing/v2/customer/inbox.dart';
 import 'package:zing/v2/customer/shell.dart';
 import 'package:zing/v2/owner/access.dart';
 import 'package:zing/v2/admin/shell.dart';
+import 'package:zing/v2/admin/admin_data.dart';
+import 'package:zing/v2/owner/owner_data.dart';
 
 Future<void> requestPermissions() async {
   try {
@@ -80,6 +83,7 @@ void main() async {
 
 
   await requestPermissions();
+  await loadGoogleMaps(Env.googleMapsApiKey);
 
   // Phone push (no-op unless the FIREBASE_* values are in .env).
   await PushService.init();
@@ -104,6 +108,10 @@ void main() async {
         ChangeNotifierProvider(create: (_) => NotificationProvider()..startListening()),
         ChangeNotifierProvider.value(value: Wishlist.i..load()),
         ChangeNotifierProvider.value(value: Here.i),
+        // Owner and admin screens are pushed as separate routes, so their data must
+        // be reachable from the root rather than from the start screens only.
+        ChangeNotifierProvider.value(value: OwnerData.i),
+        ChangeNotifierProvider.value(value: AdminData.i),
       ],
       child: Zing(showOnboarding: showOnboarding),
     ),

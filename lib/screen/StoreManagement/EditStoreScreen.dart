@@ -1,3 +1,4 @@
+import 'package:zing/Service/local_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -649,7 +650,7 @@ class _AddEditStoreDialogState extends State<AddEditStoreDialog> {
                                   boxShadow: ZingShadows.soft,
                                   image: _pickedImage != null
                                       ? DecorationImage(
-                                    image: FileImage(_pickedImage!),
+                                    image: localImage(_pickedImage!),
                                     fit: BoxFit.cover,
                                   )
                                       : isEditMode && widget.store!.imageUrl.isNotEmpty

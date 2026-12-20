@@ -1518,7 +1518,8 @@ class _SettingsPageState extends State<SettingsPage> with SingleTickerProviderSt
                             final navigator = Navigator.of(context);
                             await PushService.unregister();
                             await Supabase.instance.client.auth.signOut();
-                            navigator.pushReplacementNamed('/login');
+                            // Clear every screen underneath so Back cannot return to them.
+                            navigator.pushNamedAndRemoveUntil('/login', (route) => false);
                           },
                         ),
                       ),

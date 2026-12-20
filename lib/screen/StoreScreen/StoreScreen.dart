@@ -114,17 +114,10 @@ class _StoreDetailScreenState extends State<StoreDetailScreen> with SingleTicker
   }
 
   void _initializeProductCategories() {
-    Set<String> categories = {'All'};
-
-    // Extract unique categories from products
-    for (var product in widget.store.products) {
-      if (product.description != null && product.description!.isNotEmpty) {
-        categories.add(product.description!);
-      }
-    }
-
+    // Products have no category field yet (descriptions were being shown as
+    // filter chips). The chips stay hidden while 'All' is the only entry.
     setState(() {
-      _productCategories = categories.toList();
+      _productCategories = ['All'];
     });
   }
 

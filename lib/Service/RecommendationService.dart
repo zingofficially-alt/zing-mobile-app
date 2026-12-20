@@ -3,6 +3,11 @@ import 'package:zing/Service/ApiClient.dart';
 /// Talks to the Node API (`/events`, `/recommendations`), which replaced the
 /// old Google Cloud Retail recommendations.
 class RecommendationService {
+  /// The field of `/events` a catalog id belongs in.
+  static Map<String, String?> _target(String raw) => raw.startsWith('store_')
+      ? {'store_id': raw.substring('store_'.length)}
+      : {'product_id': _productId(raw)};
+
   /// Extracts the product uuid from a catalog id such as `product_<store>_<id>`.
   static String? _productId(String raw) {
     if (!raw.startsWith('product_')) return raw;
@@ -25,7 +30,7 @@ class RecommendationService {
       final ids = productIds ?? const <String>[];
       await ApiClient.post('/events', {
         'event_type': eventType,
-        if (ids.isNotEmpty) 'product_id': _productId(ids.first),
+        if (ids.isNotEmpty) ..._target(ids.first),
       });
     } catch (_) {
       // Never surface event logging errors to the user.

@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Buckets created by supabase/migrations/0001_schema.sql.
@@ -20,11 +21,9 @@ class StorageService {
   /// Uploads [file] to [bucket]/[path] (overwriting) and returns its URL.
   /// Public buckets return a public URL; the private chat bucket returns a
   /// short-lived signed URL (store the path, not this URL).
-  static Future<String> uploadFile(String bucket, String path, File file) async {
-    await _db.storage.from(bucket).upload(path, file,
-        fileOptions: const FileOptions(upsert: true, contentType: 'image/jpeg'));
-    return _urlFor(bucket, path);
-  }
+  static Future<String> uploadFile(String bucket, String path, File file) async =>
+      // XFile reads a phone path and a browser blob URL alike.
+      uploadBytes(bucket, path, await XFile(file.path).readAsBytes());
 
   static Future<String> uploadBytes(String bucket, String path, Uint8List bytes,
       {String contentType = 'image/jpeg'}) async {

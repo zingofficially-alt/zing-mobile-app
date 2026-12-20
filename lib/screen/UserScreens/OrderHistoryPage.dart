@@ -18,11 +18,14 @@ import 'package:zing/Widgets/Shared/zing_shimmer.dart';
 enum _OrderFilter { active, past }
 
 class OrderHistoryPage extends StatefulWidget {
-  /// Kept for older callers; the back button now appears only when the page
-  /// was pushed.
+  /// True when shown as a bottom-bar tab, which has no back button.
   final bool isRootTab;
 
-  const OrderHistoryPage({super.key, this.isRootTab = false});
+  /// False while another tab is showing. Tabs stay alive, so the list is
+  /// reloaded each time this becomes true again.
+  final bool isActive;
+
+  const OrderHistoryPage({super.key, this.isRootTab = false, this.isActive = true});
 
   @override
   State<OrderHistoryPage> createState() => _OrderHistoryPageState();
@@ -38,6 +41,14 @@ class _OrderHistoryPageState extends State<OrderHistoryPage> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadOrders());
+  }
+
+  @override
+  void didUpdateWidget(OrderHistoryPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isActive && !oldWidget.isActive) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _loadOrders());
+    }
   }
 
   Future<void> _loadOrders() async {
@@ -101,7 +112,7 @@ class _OrderHistoryPageState extends State<OrderHistoryPage> {
 
     return ZingLargeTitlePage(
       title: 'Orders',
-      showBack: true,
+      showBack: !widget.isRootTab,
       onRefresh: _loadOrders,
       slivers: [
         if (user != null && !_loading && _orders.isNotEmpty)

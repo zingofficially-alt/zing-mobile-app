@@ -1,3 +1,4 @@
+import 'package:zing/Service/local_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
@@ -408,7 +409,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
               radius: 60,
               backgroundColor: cs.surfaceContainerHighest,
               backgroundImage: _selectedImage != null
-                  ? FileImage(_selectedImage!)
+                  ? localImage(_selectedImage!)
                   : (user?.profileImageUrl.isNotEmpty ?? false)
                   ? NetworkImage(user!.profileImageUrl) as ImageProvider
                   : null,

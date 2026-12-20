@@ -198,7 +198,7 @@ class _ManageUsersPageState extends State<ManageUsersPage> with TickerProviderSt
         ),
       ],
       bottom: PreferredSize(
-        preferredSize: Size.fromHeight(48),
+        preferredSize: const Size.fromHeight(72), // icon + text tabs
         child: TabBar(
           controller: _tabController,
           indicatorWeight: 3,

@@ -9,6 +9,8 @@ import 'package:zing/AdminPanal/ManageUser.dart';
 import 'package:zing/AdminPanal/AddAdminScreen.dart';
 import 'package:zing/AdminPanal/AdminUpdateRegitrationAmount.dart';
 import 'package:zing/AdminPanal/ManageOffer.dart';
+import 'package:zing/AdminPanal/ManageStore.dart';
+import 'package:zing/AdminPanal/ManageAdvertisement.dart';
 import 'package:zing/Service/ThemeProvider.dart';
 
 class EnhancedAdminPanelDashboard extends StatefulWidget {
@@ -41,12 +43,38 @@ class _EnhancedAdminPanelDashboardState extends State<EnhancedAdminPanelDashboar
     NavigationItem('Offers', Icons.local_offer_rounded, 4),
     NavigationItem('Advertisements', Icons.campaign_rounded, 5),
     NavigationItem('Settings', Icons.settings_rounded, 6),
+    NavigationItem('Back to app', Icons.arrow_back_rounded, 7),
   ];
 
   @override
   void initState() {
     super.initState();
     _initAnimations();
+  }
+
+  /// Opens the page behind a menu entry. The dashboard is this screen.
+  void _openSection(int index) {
+    if (index == 7) {
+      final navigator = Navigator.of(context);
+      if (navigator.canPop()) {
+        navigator.pop();
+      } else {
+        navigator.pushNamedAndRemoveUntil('/home', (_) => false);
+      }
+      return;
+    }
+    final Widget? page = switch (index) {
+      1 => const ManageStoresPage(),
+      2 => ManageUsersPage(),
+      3 => AddAdminScreen(),
+      4 => ManageOfferPage(),
+      5 => ManageAdvertisementsPage(),
+      6 => EnhancedAdminUpdateRegistrationAmountScreen(),
+      _ => null,
+    };
+    if (page != null) {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+    }
   }
 
   void _initAnimations() {
@@ -301,11 +329,7 @@ class _EnhancedAdminPanelDashboardState extends State<EnhancedAdminPanelDashboar
             borderRadius: BorderRadius.circular(12),
             child: InkWell(
               borderRadius: BorderRadius.circular(12),
-              onTap: () {
-                setState(() {
-                  _selectedIndex = item.index;
-                });
-              },
+              onTap: () => _openSection(item.index),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -479,10 +503,8 @@ class _EnhancedAdminPanelDashboardState extends State<EnhancedAdminPanelDashboar
                         borderRadius: BorderRadius.circular(12),
                       ),
                       onTap: () {
-                        setState(() {
-                          _selectedIndex = item.index;
-                        });
-                        Navigator.pop(context);
+                        Navigator.pop(context); // close the drawer
+                        _openSection(item.index);
                       },
                     ),
                   );
@@ -1461,9 +1483,12 @@ class _EnhancedAdminPanelDashboardState extends State<EnhancedAdminPanelDashboar
             child: const Text('Cancel'),
           ),
           ElevatedButton(
-            onPressed: () {
-              Navigator.pop(context);
-              // Handle logout
+            onPressed: () async {
+              final navigator = Navigator.of(context);
+              final users = Provider.of<CustomUserProvider>(context, listen: false);
+              navigator.pop(); // close the dialog
+              await users.signOut();
+              navigator.pushNamedAndRemoveUntil('/login', (route) => false);
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: cs.error,

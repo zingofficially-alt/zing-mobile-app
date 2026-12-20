@@ -8,6 +8,7 @@ import 'dart:ui';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:zing/Modal/CoustomUser.dart';
 import 'package:zing/Service/CoustomUserProvider.dart';
@@ -97,6 +98,12 @@ class _LoginScreenState extends State<LoginScreen>
   @override
   void initState() {
     super.initState();
+    // Terms are accepted once per device, not on every sign-in.
+    SharedPreferences.getInstance().then((prefs) {
+      if (mounted && (prefs.getBool('terms_accepted') ?? false)) {
+        setState(() => isTermsAccepted = true);
+      }
+    });
     _animationController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 600),
@@ -172,7 +179,7 @@ class _LoginScreenState extends State<LoginScreen>
     }
   }
 
-  void _showTermsDialog() {
+  void _showTermsDialog({VoidCallback? onAccepted}) {
 
     showDialog(
       context: context,
@@ -280,7 +287,10 @@ class _LoginScreenState extends State<LoginScreen>
                           setState(() {
                             isTermsAccepted = true;
                           });
+                          SharedPreferences.getInstance()
+                              .then((prefs) => prefs.setBool('terms_accepted', true));
                           Navigator.pop(context);
+                          onAccepted?.call();
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: dialogCs.primary,
@@ -315,7 +325,8 @@ class _LoginScreenState extends State<LoginScreen>
 
   void _checkTermsAndLogin() {
     if (!isTermsAccepted) {
-      _showTermsDialog();
+      // Carry on with the sign-in the user already asked for.
+      _showTermsDialog(onAccepted: _checkTermsAndLogin);
       return;
     }
 
@@ -345,7 +356,7 @@ class _LoginScreenState extends State<LoginScreen>
       );
 
       if (mounted) {
-        Navigator.pushReplacementNamed(context, '/home');
+        Navigator.pushNamedAndRemoveUntil(context, '/home', (_) => false);
       }
     } on AuthException catch (e) {
       if (mounted) {
@@ -519,7 +530,7 @@ class _LoginScreenState extends State<LoginScreen>
                 if (context.mounted) {
                   Navigator.pop(context); // Close dialog
                   if (!context.mounted) return;
-                  Navigator.pushReplacementNamed(context, '/home');
+                  Navigator.pushNamedAndRemoveUntil(context, '/home', (_) => false);
                 }
               } else {
                 debugPrint("❌ Verification ID is null in OTP dialog!");
@@ -761,7 +772,7 @@ class _LoginScreenState extends State<LoginScreen>
         );
 
         if (mounted) {
-          Navigator.pushReplacementNamed(context, '/home');
+          Navigator.pushNamedAndRemoveUntil(context, '/home', (_) => false);
         }
       }
     } catch (e) {

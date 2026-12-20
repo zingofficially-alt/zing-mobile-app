@@ -213,7 +213,7 @@ class _DeliveryOptionsWidgetState extends State<DeliveryOptionsWidget>
                                       ),
                                     ),
                                     child: Text(
-                                      '\$${widget.store.deliveryCost!.toStringAsFixed(2)}',
+                                      'Rs ${widget.store.deliveryCost!.toStringAsFixed(2)}',
                                       style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w600,

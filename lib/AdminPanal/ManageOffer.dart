@@ -1,3 +1,4 @@
+import 'package:zing/Service/local_image.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../Service/OfferProvider.dart';
@@ -638,8 +639,8 @@ class _ManageOfferPageState extends State<ManageOfferPage> with SingleTickerProv
     if (_pickedImage != null) {
       return ClipRRect(
         borderRadius: BorderRadius.circular(14),
-        child: Image.file(
-          _pickedImage!,
+        child: Image(
+            image: localImage(_pickedImage!),
           fit: BoxFit.cover,
           width: double.infinity,
         ),

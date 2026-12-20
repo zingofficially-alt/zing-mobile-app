@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:provider/provider.dart';
+import '../Service/ApiClient.dart';
 import '../Service/CoustomUserProvider.dart';
 
 class AddAdminScreen extends StatefulWidget {
@@ -110,11 +111,13 @@ class _AddAdminScreenState extends State<AddAdminScreen> with SingleTickerProvid
           title: Text(
             'Add Admin',
             style: TextStyle(
+              color: Colors.white,
               fontWeight: FontWeight.bold,
               fontSize: 20,
               letterSpacing: 0.5,
             ),
           ),
+          iconTheme: const IconThemeData(color: Colors.white),
           centerTitle: true,
           elevation: 0,
           backgroundColor: primaryColor,
@@ -407,7 +410,7 @@ class _AddAdminScreenState extends State<AddAdminScreen> with SingleTickerProvid
     );
   }
 
-  void _submitForm() {
+  Future<void> _submitForm() async {
     if (_formKey.currentState!.validate()) {
       // Animate button press
       _animationController.forward().then((_) {
@@ -416,15 +419,22 @@ class _AddAdminScreenState extends State<AddAdminScreen> with SingleTickerProvid
 
       // Submit form
       final customUserProvider = Provider.of<CustomUserProvider>(context, listen: false);
-      customUserProvider.addAdmin(
-        email: _email,
-        password: _password,
-        name: _name,
-        phoneNumber: _phoneNumber,
-      );
-
-      // Navigate back (keeping the original functionality)
-      Navigator.pop(context);
+      final navigator = Navigator.of(context);
+      final messenger = ScaffoldMessenger.of(context);
+      try {
+        await customUserProvider.addAdmin(
+          email: _email,
+          password: _password,
+          name: _name,
+          phoneNumber: _phoneNumber,
+        );
+      } catch (e) {
+        final reason = e is ApiException ? e.message : 'Check your connection and try again.';
+        messenger.showSnackBar(SnackBar(content: Text('Could not create the admin. $reason')));
+        return;
+      }
+      messenger.showSnackBar(SnackBar(content: Text('Admin account created for $_email')));
+      if (mounted) navigator.pop();
     }
   }
 }

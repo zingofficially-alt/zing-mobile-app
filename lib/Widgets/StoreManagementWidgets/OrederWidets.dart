@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../Modal/CoustomUser.dart';
 import '../../Service/OrderProvider.dart';
@@ -492,7 +493,7 @@ class _EnhancedOrderManagementPageState extends State<EnhancedOrderManagementPag
                           _buildStatusBadge(order.status),
                           const SizedBox(height: 8),
                           Text(
-                            '\$${order.totalPrice.toStringAsFixed(2)}',
+                            'Rs ${order.totalPrice.toStringAsFixed(2)}',
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w700,
@@ -552,7 +553,7 @@ class _EnhancedOrderManagementPageState extends State<EnhancedOrderManagementPag
           'Order Items',
           Icons.shopping_bag_rounded,
           order.products.map((product) =>
-          '${product.name} × ${product.quantity < 1 ? 1 : product.quantity} - \$${product.price.toStringAsFixed(2)}'
+          '${product.name} × ${product.quantity < 1 ? 1 : product.quantity} - Rs ${product.price.toStringAsFixed(2)}'
           ).toList(),
         ),
 
@@ -563,8 +564,8 @@ class _EnhancedOrderManagementPageState extends State<EnhancedOrderManagementPag
           'Order Details',
           Icons.info_rounded,
           [
-            'Placed: ${order.placedAt}',
-            'Total: \$${order.totalPrice.toStringAsFixed(2)}',
+            'Placed: ${DateFormat('d MMM yyyy, h:mm a').format(order.placedAt.toDate())}',
+            'Total: Rs ${order.totalPrice.toStringAsFixed(2)}',
           ],
         ),
       ],
@@ -682,18 +683,24 @@ class _EnhancedOrderManagementPageState extends State<EnhancedOrderManagementPag
           borderRadius: BorderRadius.circular(12),
           onTap: onPressed,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(icon, color: Colors.white, size: 16),
                 const SizedBox(width: 8),
-                Text(
-                  text,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
+                // Shrinks instead of clipping on narrow screens.
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      text,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
                 ),
               ],

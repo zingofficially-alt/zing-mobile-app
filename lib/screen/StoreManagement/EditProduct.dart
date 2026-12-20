@@ -1,3 +1,4 @@
+import 'package:zing/Service/local_image.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -640,8 +641,8 @@ class _EditProductScreenState extends State<EditProductScreen> {
       children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(12),
-          child: Image.file(
-            imageFile,
+          child: Image(
+            image: localImage(imageFile),
             fit: BoxFit.cover,
             width: double.infinity,
             height: double.infinity,

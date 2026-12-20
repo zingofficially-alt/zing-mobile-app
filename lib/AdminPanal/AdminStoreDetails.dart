@@ -480,7 +480,7 @@ class _AdminStoreDetailScreenState extends State<AdminStoreDetailScreen> with Ti
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Total: \$${order.totalPrice.toStringAsFixed(2)}',
+                      'Total: Rs ${order.totalPrice.toStringAsFixed(2)}',
                       style: const TextStyle(
                         fontSize: 14,
                         color: Colors.green,

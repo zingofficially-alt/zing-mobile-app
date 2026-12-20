@@ -1139,7 +1139,7 @@ class _EnhancedStoreManagementWidgetState extends State<EnhancedStoreManagementW
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          '\$${product.price.toStringAsFixed(2)}',
+                          'Rs ${product.price.toStringAsFixed(2)}',
                           style: theme.textTheme.titleMedium!.copyWith(
                             fontWeight: FontWeight.w700,
                             color: ZingColors.success,
@@ -1418,7 +1418,7 @@ class _EnhancedStoreManagementWidgetState extends State<EnhancedStoreManagementW
                 style: theme.textTheme.bodyMedium,
               ),
               Text(
-                '\$${order.totalPrice.toStringAsFixed(2)}',
+                'Rs ${order.totalPrice.toStringAsFixed(2)}',
                 style: theme.textTheme.titleLarge!.copyWith(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,

@@ -116,7 +116,7 @@ class OrderProvider with ChangeNotifier {
       return (rows as List).map((r) => Orders.fromRow(r)).toList();
     } catch (e) {
       print('Error fetching user orders: $e');
-      return [];
+      rethrow; // the Orders screen shows "couldn't load" instead of "no orders"
     }
   }
 }

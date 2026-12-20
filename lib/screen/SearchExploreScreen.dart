@@ -20,7 +20,10 @@ enum _StoreFilter { openNow, delivers, topRated }
 class SearchExploreScreen extends StatefulWidget {
   /// Focus the search field straight away (when opened from Home).
   final bool autofocus;
-  const SearchExploreScreen({super.key, this.autofocus = false});
+
+  /// True when shown as a bottom-bar tab, which has no back button.
+  final bool isRootTab;
+  const SearchExploreScreen({super.key, this.autofocus = false, this.isRootTab = false});
 
   @override
   State<SearchExploreScreen> createState() => _SearchExploreScreenState();
@@ -145,7 +148,7 @@ class _SearchExploreScreenState extends State<SearchExploreScreen> {
     final cs = theme.colorScheme;
     final storeProvider = Provider.of<StoreProvider>(context);
     final user = Provider.of<CustomUserProvider>(context).user;
-    final canPop = Navigator.of(context).canPop();
+    final canPop = !widget.isRootTab && Navigator.of(context).canPop();
 
     return Scaffold(
       body: GestureDetector(

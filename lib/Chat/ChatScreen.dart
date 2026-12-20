@@ -233,37 +233,45 @@ class _ChatScreenState extends State<ChatScreen> {
 
   // ----------------------------------------------------------------
   // AppBar
+  /// Store picture, or a shop icon when the store has none.
+  Widget _storeAvatar(double radius) => CircleAvatar(
+        radius: radius,
+        backgroundImage: widget.storeImageUrl.isEmpty ? null : NetworkImage(widget.storeImageUrl),
+        child: widget.storeImageUrl.isEmpty ? Icon(Icons.storefront, size: radius) : null,
+      );
+
   PreferredSizeWidget _buildAppBar() {
     return AppBar(
       backgroundColor: Colors.white,
       elevation: 1,
-      leadingWidth: 50,
-      leading: Padding(
-        padding: const EdgeInsets.only(left: 8.0),
-        child: CircleAvatar(
-          radius: 20,
-          backgroundImage: NetworkImage(widget.storeImageUrl),
-        ),
-      ),
+      leading: const BackButton(),
       titleSpacing: 0,
-      title: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      title: Row(
         children: [
-          // Store name
-          Text(
-            widget.storeName,
-            style: const TextStyle(
-              color: Colors.black,
-              fontWeight: FontWeight.bold,
-              fontSize: 16,
+          _storeAvatar(20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Store name
+                Text(
+                  widget.storeName,
+                  style: const TextStyle(
+                    color: Colors.black,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                if (_cachedPresenceStatus.isNotEmpty)
+                  Text(
+                    _cachedPresenceStatus,
+                    style: const TextStyle(color: Colors.black54, fontSize: 12),
+                  ),
+              ],
             ),
           ),
-          const SizedBox(height: 2),
-          if (_cachedPresenceStatus.isNotEmpty)
-            Text(
-              _cachedPresenceStatus,
-              style: const TextStyle(color: Colors.black54, fontSize: 12),
-            ),
         ],
       ),
       centerTitle: false,
@@ -338,10 +346,7 @@ class _ChatScreenState extends State<ChatScreen> {
         mainAxisAlignment: isMe ? MainAxisAlignment.end : MainAxisAlignment.start,
         children: [
           if (!isMe) ...[
-            CircleAvatar(
-              radius: 16,
-              backgroundImage: NetworkImage(widget.storeImageUrl),
-            ),
+            _storeAvatar(16),
             const SizedBox(width: 8),
           ],
           Flexible(child: _buildMessageBubble(message, isMe)),
@@ -410,7 +415,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 _buildImageContent(message, isMe)
               else
               // 5) Dynamically translate text messages
-                _buildTranslatedText(message.messageId, message.message),
+                _buildTranslatedText(message.messageId, message.message, textColor),
 
               const SizedBox(height: 4),
               Text(
@@ -426,13 +431,13 @@ class _ChatScreenState extends State<ChatScreen> {
 
   // ----------------------------------------------------------------
   // This widget translates the original text on-the-fly
-  Widget _buildTranslatedText(String messageId, String originalText) {
+  Widget _buildTranslatedText(String messageId, String originalText, Color textColor) {
     final cacheKey = "${messageId}_$_selectedLanguage";
 
     // 1) If we have a cached translation, use it
     if (_translationCache.containsKey(cacheKey)) {
       final translated = _translationCache[cacheKey]!;
-      return Text(translated, style: const TextStyle(fontSize: 15, height: 1.2));
+      return Text(translated, style: TextStyle(fontSize: 15, height: 1.2, color: textColor));
     }
 
     // 2) Not in cache => show "Translating..." placeholder
@@ -452,9 +457,9 @@ class _ChatScreenState extends State<ChatScreen> {
       }).whenComplete(() => _translationsInFlight.remove(cacheKey));
     }
 
-    return const Text(
+    return Text(
       "Translating...",
-      style: TextStyle(fontSize: 14, fontStyle: FontStyle.italic),
+      style: TextStyle(fontSize: 14, fontStyle: FontStyle.italic, color: textColor),
     );
   }
 

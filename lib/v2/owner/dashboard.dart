@@ -302,7 +302,7 @@ class _SalesCard extends StatelessWidget {
         ]),
         const SizedBox(height: 20),
         SizedBox(
-          height: 140,
+          height: 156, // tallest bar + label + best-day tag
           child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
             for (var i = 0; i < 7; i++)
               Expanded(

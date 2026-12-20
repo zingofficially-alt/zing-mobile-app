@@ -266,9 +266,11 @@ class ZButton extends StatelessWidget {
       content = SizedBox(
           width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: fg));
     } else if (arrow) {
-      content = Row(children: [
+      // A non-expanding button sits in a row with unbounded width, where an
+      // Expanded child would fail to lay out and take the whole bar with it.
+      content = Row(mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min, children: [
         if (icon != null) ...[Icon(icon, size: 20, color: fg), const SizedBox(width: 8)],
-        Expanded(child: text),
+        if (expand) Expanded(child: text) else Flexible(child: Padding(padding: const EdgeInsets.only(right: 16), child: text)),
         Container(
           width: 36,
           height: 36,
