@@ -6,6 +6,25 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:zing/Modal/CoustomUser.dart';
 import 'package:zing/Service/ApiClient.dart';
 
+/// A payment receipt an owner uploaded, waiting for (or after) review.
+class AdminReceipt {
+  AdminReceipt.fromRow(Map<String, dynamic> r)
+      : id = r['id'].toString(),
+        userId = r['user_id'] as String,
+        storeId = r['store_id']?.toString(),
+        imagePath = r['image_path'] as String,
+        note = r['note'] as String?,
+        status = (r['status'] as String?) ?? 'Pending',
+        reason = r['reject_reason'] as String?,
+        amount = ((r['amount'] as num?) ?? 0).toDouble(),
+        at = DateTime.parse(r['created_at'] as String).toLocal();
+  final String id, userId, imagePath, status;
+  final String? storeId, note, reason;
+  final double amount;
+  final DateTime at;
+  bool get pending => status == 'Pending';
+}
+
 class AdminData extends ChangeNotifier {
   AdminData._();
   static final AdminData i = AdminData._();
@@ -20,6 +39,8 @@ class AdminData extends ChangeNotifier {
   Map<String, DateTime> lastActive = {};
   double fee = 0;
   String currency = 'LKR';
+  List<AdminReceipt> receipts = [];
+  List<AdminReceipt> get pendingReceipts => receipts.where((r) => r.pending).toList();
 
   bool loading = true;
   Object? error;
@@ -58,6 +79,7 @@ class AdminData extends ChangeNotifier {
       final s = res[4] as Map<String, dynamic>?;
       fee = (s?['registration_amount'] as num?)?.toDouble() ?? 0;
       currency = (s?['currency'] as String?) ?? 'LKR';
+      await loadReceipts(notify: false);
     } catch (e) {
       error = e;
     } finally {
@@ -131,6 +153,30 @@ class AdminData extends ChangeNotifier {
       'phone_number': phone,
       'role': role,
     });
+    await load();
+  }
+
+  // ------------------------------------------------------------ receipts
+
+  Future<void> loadReceipts({bool notify = true}) async {
+    try {
+      final r = await _db.from('payment_receipts').select().order('created_at', ascending: false).limit(200);
+      receipts = (r as List).map((e) => AdminReceipt.fromRow(e)).toList();
+    } on PostgrestException {
+      // Table arrives with migration 0011.
+      receipts = [];
+    }
+    if (notify) notifyListeners();
+  }
+
+  /// Short-lived link to the private receipt photo.
+  Future<String> receiptUrl(AdminReceipt r) =>
+      _db.storage.from('payment-receipts').createSignedUrl(r.imagePath, 600);
+
+  /// Approve turns store access on for 30 days; reject sends the reason to the owner.
+  Future<void> reviewReceipt(AdminReceipt r, bool approve, {String reason = ''}) async {
+    await _db.rpc('review_payment_receipt',
+        params: {'p_id': r.id, 'p_approve': approve, 'p_reason': reason.trim().isEmpty ? null : reason.trim()});
     await load();
   }
 

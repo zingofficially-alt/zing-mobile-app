@@ -17,6 +17,7 @@ import '../kit/kit.dart';
 import '../owner/store_form.dart' show pickPhoto, PhotoBox;
 import '../routes.dart';
 import 'admin_data.dart';
+import 'receipts.dart';
 import 'shell.dart';
 import 'users.dart';
 
@@ -53,13 +54,22 @@ class V2AdminMore extends StatelessWidget {
         const ZSection('Accounts & money'),
         ZGroup([
           ZRow(LucideIcons.userPlus, 'Add account', sub: 'Admin, store owner or user', onTap: () => push(const V2AddAccount())),
+          ZRow(LucideIcons.fileText, 'Payment receipts',
+              sub: 'Bank transfers sent by store owners',
+              trailing: d.pendingReceipts.isEmpty
+                  ? null
+                  : Row(children: [
+                      ZPill('${d.pendingReceipts.length} to check', tone: ZTone.warning, dot: false),
+                      const SizedBox(width: 4)
+                    ]),
+              onTap: () => push(const V2AdminReceipts())),
           ZRow(LucideIcons.banknote, 'Registration fee',
               sub: 'Paid by new store owners', value: rs(d.fee), onTap: () => push(const V2RegistrationFee())),
         ]),
         const ZSection('Updates'),
         ZGroup([
           ZRow(LucideIcons.bell, 'Notifications',
-              sub: 'Sign-ups, owner requests and payments', onTap: () => push(const V2Notifications())),
+              sub: 'Sign-ups, owner requests, receipts and daily summary', onTap: () => push(const V2Notifications())),
         ]),
         const ZSection('Leave admin'),
         ZGroup([

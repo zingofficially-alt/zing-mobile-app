@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:zing/Service/CoustomUserProvider.dart';
+import 'package:zing/config/env.dart';
 import 'package:zing/screen/StartingScreens/LoginScreen.dart' show authErrorMessage;
 
 import '../kit/kit.dart';
@@ -847,7 +848,7 @@ class _V2ForgotPasswordState extends State<V2ForgotPassword> {
       _err = null;
     });
     try {
-      await _auth.resetPasswordForEmail(e);
+      await _auth.resetPasswordForEmail(e, redirectTo: Env.authCallbackUrl);
       setState(() => _sent = true);
     } on AuthException catch (x) {
       setState(() => _err = authErrorMessage(x));
@@ -900,6 +901,87 @@ class _V2ForgotPasswordState extends State<V2ForgotPassword> {
         ZButton('Send reset link', arrow: true, loading: _busy, onPressed: _send),
         const SizedBox(height: 10),
         AuthSwitchLine('Remembered it?', 'Sign in', onTap: () => Navigator.of(context).pop()),
+      ],
+    );
+  }
+}
+
+/// Opened when the user taps the reset link in the email. Supabase signs
+/// them in with a recovery session, so we only need the new password.
+class V2ResetPassword extends StatefulWidget {
+  const V2ResetPassword({super.key});
+  @override
+  State<V2ResetPassword> createState() => _V2ResetPasswordState();
+}
+
+class _V2ResetPasswordState extends State<V2ResetPassword> {
+  final _pass = TextEditingController();
+  final _again = TextEditingController();
+  String? _passErr, _againErr, _err;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _pass.dispose();
+    _again.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final p = _pass.text;
+    setState(() {
+      _passErr = p.length < 8 ? 'Use at least 8 characters.' : null;
+      _againErr = _again.text != p ? 'The passwords don\u2019t match.' : null;
+      _err = null;
+    });
+    if (_passErr != null || _againErr != null) return;
+    if (_auth.currentSession == null) {
+      setState(() => _err = 'This link has expired. Ask for a new reset link.');
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await _auth.updateUser(UserAttributes(password: p));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Password changed. You\u2019re signed in.')));
+      Navigator.of(context).pushNamedAndRemoveUntil('/home', (_) => false);
+    } on AuthException catch (x) {
+      setState(() => _err = authErrorMessage(x));
+    } catch (x) {
+      setState(() => _err = friendlyError(x));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AuthLayout(
+      over: 'Account help',
+      title: 'Choose a new password',
+      sub: 'Pick a password you haven\u2019t used here before.',
+      children: [
+        ZField(
+            label: 'New password',
+            icon: LucideIcons.lock,
+            controller: _pass,
+            obscure: true,
+            error: _passErr,
+            help: 'At least 8 characters',
+            autofillHints: const [AutofillHints.newPassword],
+            textInputAction: TextInputAction.next),
+        const SizedBox(height: 12),
+        ZField(
+            label: 'Type it again',
+            icon: LucideIcons.lock,
+            controller: _again,
+            obscure: true,
+            error: _againErr,
+            onSubmitted: (_) => _save()),
+        if (_err != null) ErrorLine(_err!),
+        const SizedBox(height: 16),
+        ZButton('Save password', arrow: true, loading: _busy, onPressed: _save),
       ],
     );
   }

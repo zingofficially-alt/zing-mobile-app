@@ -59,7 +59,16 @@ function createApp({admin, env = process.env, fetchImpl = globalThis.fetch, now 
   app.use(express.json({limit: '32kb'}));
 
   // Railway health check
-  app.get('/health', (_req, res) => res.json({ok: true, supabase: Boolean(admin)}));
+  // Railway health check. `features` says which optional keys are set (never their values).
+  app.get('/health', (_req, res) => res.json({
+    ok: true,
+    supabase: Boolean(admin),
+    features: {
+      translate: Boolean(env.GOOGLE_TRANSLATE_API_KEY),
+      directions: Boolean(env.GOOGLE_DIRECTIONS_API_KEY),
+      push: Boolean(env.FCM_SERVICE_ACCOUNT && env.PUSH_WEBHOOK_SECRET),
+    },
+  }));
 
   // Verifies the Supabase access token sent by the Flutter app (Authorization: Bearer <jwt>)
   async function requireUser(req, res, next) {
