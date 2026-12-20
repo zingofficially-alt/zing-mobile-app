@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart' show CupertinoIcons, CupertinoPageTransi
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:zing/v2/kit/tokens.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Centralized design tokens — change once, apply everywhere.
@@ -22,27 +23,27 @@ class ZingColors {
   static const Color accent = Color(0xFF32ADE6);
 
   // Status — iOS system green / orange / red
-  static const Color success = Color(0xFF34C759);
-  static const Color warning = Color(0xFFFF9500);
-  static const Color error = Color(0xFFFF3B30);
+  static const Color success = Color(0xFF16A34A);
+  static const Color warning = Color(0xFFD97706);
+  static const Color error = Color(0xFFE5372C);
 
   // Light: grouped background with white cards
-  static const Color background = Color(0xFFF2F2F7);
+  static const Color background = Color(0xFFF4F4F9);
   static const Color surface = Color(0xFFFFFFFF);
-  static const Color surfaceVariant = Color(0xFFE5E5EA);
-  static const Color textDark = Color(0xFF1C1C1E);
-  static const Color textMedium = Color(0xFF636366);
-  static const Color textLight = Color(0xFF8E8E93);
-  static const Color divider = Color(0xFFD1D1D6);
+  static const Color surfaceVariant = Color(0xFFECECF3);
+  static const Color textDark = Color(0xFF0D0D15);
+  static const Color textMedium = Color(0xFF5C5C70);
+  static const Color textLight = Color(0xFF9696AA);
+  static const Color divider = Color(0xFFE5E5EE);
 
   // Dark: true black with elevated greys
-  static const Color darkBackground = Color(0xFF000000);
-  static const Color darkSurface = Color(0xFF1C1C1E);
-  static const Color darkSurfaceVariant = Color(0xFF2C2C2E);
-  static const Color darkTextDark = Color(0xFFFFFFFF);
-  static const Color darkTextMedium = Color(0xFFAEAEB2);
-  static const Color darkTextLight = Color(0xFF8E8E93);
-  static const Color darkDivider = Color(0xFF38383A);
+  static const Color darkBackground = Color(0xFF08080E);
+  static const Color darkSurface = Color(0xFF14141D);
+  static const Color darkSurfaceVariant = Color(0xFF1E1E2A);
+  static const Color darkTextDark = Color(0xFFF5F5FA);
+  static const Color darkTextMedium = Color(0xFFA6A6BC);
+  static const Color darkTextLight = Color(0xFF6C6C82);
+  static const Color darkDivider = Color(0xFF24242F);
 }
 
 /// Spacing constants for consistent layout
@@ -98,24 +99,6 @@ class ZingShadows {
 /// iOS type scale. Apple devices use the system font (SF Pro); everywhere
 /// else falls back to Inter, which has near-identical metrics.
 class ZingType {
-  static bool get _apple =>
-      !kIsWeb &&
-      (defaultTargetPlatform == TargetPlatform.iOS ||
-          defaultTargetPlatform == TargetPlatform.macOS);
-
-  static double _tracking(double size) {
-    if (_apple) {
-      if (size >= 20) return 0.36;
-      if (size >= 16) return -0.41;
-      if (size >= 14) return -0.24;
-      if (size >= 13) return -0.08;
-      return 0;
-    }
-    if (size >= 20) return -0.022 * size;
-    if (size >= 14) return -0.011 * size;
-    return 0;
-  }
-
   static TextStyle style(
     double size, {
     FontWeight weight = FontWeight.w400,
@@ -128,9 +111,10 @@ class ZingType {
       fontWeight: weight,
       color: color,
       height: height,
-      letterSpacing: letterSpacing ?? _tracking(size),
+      letterSpacing: letterSpacing ?? 0,
     );
-    return _apple ? base : GoogleFonts.inter(textStyle: base);
+    // v2 design: Plus Jakarta Sans on every platform.
+    return GoogleFonts.plusJakartaSans(textStyle: base);
   }
 
   static TextStyle largeTitle(Color c) => style(34, weight: FontWeight.w700, color: c, height: 1.2);
@@ -227,6 +211,7 @@ class ThemeProvider with ChangeNotifier {
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
+      extensions: [dark ? ZC.dark : ZC.light],
       colorScheme: scheme,
       primaryColor: tint,
       scaffoldBackgroundColor: background,
