@@ -6,17 +6,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
-import 'package:zing/AdminPanal/AdminPanalDashBoard.dart';
 import 'package:zing/Service/CoustomUserProvider.dart';
 import 'package:zing/Service/SettingProvider.dart';
 import 'package:zing/Service/StoreProvider.dart';
-import 'package:zing/screen/MainShell.dart';
-import 'package:zing/screen/StartingScreens/CreateAccount.dart';
-import 'package:zing/screen/StartingScreens/LoginScreen.dart';
-import 'package:zing/screen/StoreManagement/storeManagementScreen.dart';
-import 'package:zing/screen/UserScreens/FavouriteStoreScreen.dart';
 import 'dart:async';
-import 'package:zing/screen/StartingScreens/onboardingScreen.dart';
 
 import 'package:zing/Cart/CartProvider.dart';
 import 'package:zing/config/env.dart';
@@ -30,7 +23,12 @@ import 'package:zing/Service/OrderProvider.dart';
 import 'package:zing/Service/PushService.dart';
 import 'package:zing/Service/ThemeProvider.dart';
 import 'package:zing/Widgets/Shared/zing_motion.dart';
-import 'package:zing/screen/HelpSupportScreen.dart';
+import 'package:zing/v2/auth/auth_screens.dart';
+import 'package:zing/v2/customer/common.dart';
+import 'package:zing/v2/customer/inbox.dart';
+import 'package:zing/v2/customer/shell.dart';
+import 'package:zing/v2/owner/access.dart';
+import 'package:zing/v2/admin/shell.dart';
 
 Future<void> requestPermissions() async {
   try {
@@ -104,6 +102,8 @@ void main() async {
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
         ChangeNotifierProvider(create: (_) => RecommendationProvider()),
         ChangeNotifierProvider(create: (_) => NotificationProvider()..startListening()),
+        ChangeNotifierProvider.value(value: Wishlist.i..load()),
+        ChangeNotifierProvider.value(value: Here.i),
       ],
       child: Zing(showOnboarding: showOnboarding),
     ),
@@ -127,14 +127,15 @@ class Zing extends StatelessWidget {
       routes: {
         '/auth': (_) => const AuthWrapper(),
         '/splash': (_) => const SplashScreen(),
-        '/onboarding': (_) => const OnboardingScreen(),
-        '/login': (_) => const LoginScreen(),
-        '/createAccount': (_) => const CreateAccountScreen(),
-        '/home': (_) => const MainShell(),
-        '/storeManagement': (_) => const StoreManagementWidget(),
-        '/adminPanel': (_) => const AdminPanelDashboard(),
-        '/favorites': (_) => const FavouriteStoreScreen(),
-        '/help': (_) => const HelpSupportScreen(),
+        '/onboarding': (_) => const V2Onboarding(),
+        '/login': (_) => const V2SignIn(),
+        '/createAccount': (_) => const V2SignUpRole(),
+        '/ownerStart': (_) => const V2OwnerStart(),
+        '/home': (_) => const V2CustomerShell(),
+        '/storeManagement': (_) => const V2OwnerStart(),
+        '/adminPanel': (_) => const V2AdminShell(),
+        '/favorites': (_) => const V2Favourites(),
+        '/help': (_) => const V2Help(),
       },
     );
   }
@@ -156,7 +157,7 @@ class AuthWrapper extends StatelessWidget {
             body: Center(child: CircularProgressIndicator()),
           );
         }
-        return session == null ? const SplashScreen() : const MainShell();
+        return session == null ? const SplashScreen() : const V2CustomerShell();
       },
     );
   }

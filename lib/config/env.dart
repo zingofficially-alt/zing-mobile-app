@@ -26,6 +26,11 @@ class Env {
   static const firebaseIosAppId = String.fromEnvironment('FIREBASE_IOS_APP_ID');
   static const firebaseIosBundleId = String.fromEnvironment('FIREBASE_IOS_BUNDLE_ID');
 
+  /// Deep link Supabase sends users back to after Google / Apple sign-in,
+  /// e.g. `com.zing.app://login-callback`. Leave empty to hide social sign-in
+  /// behind a "not set up yet" message.
+  static const oauthRedirectUrl = String.fromEnvironment('OAUTH_REDIRECT_URL');
+
   static bool get hasSupabaseConfig =>
       supabaseUrl.isNotEmpty && supabasePublishableKey.isNotEmpty;
 }

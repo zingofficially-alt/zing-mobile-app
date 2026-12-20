@@ -65,6 +65,7 @@ dependencies:
   supabase_flutter: ^2.18.3
   firebase_core: ^5.2.0
   firebase_messaging: ^17.1.0
+  lucide_icons_flutter: ^4.0.5
 
 
 
@@ -93,6 +94,7 @@ flutter:
   assets:
       - assets/images/icon.png
       - assets/images/
+      - assets/images/v2/
 
 
 
