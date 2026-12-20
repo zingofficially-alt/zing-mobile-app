@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
-import 'package:zing/AdminPanal/AdminPanalDashBoard.dart';
 import 'package:zing/Service/CoustomUserProvider.dart';
 import 'package:zing/Service/SettingProvider.dart';
 import 'package:zing/Service/StoreProvider.dart';
@@ -29,6 +28,7 @@ import 'package:zing/v2/customer/common.dart';
 import 'package:zing/v2/customer/inbox.dart';
 import 'package:zing/v2/customer/shell.dart';
 import 'package:zing/v2/owner/access.dart';
+import 'package:zing/v2/admin/shell.dart';
 
 Future<void> requestPermissions() async {
   try {
@@ -133,7 +133,7 @@ class Zing extends StatelessWidget {
         '/ownerStart': (_) => const V2OwnerStart(),
         '/home': (_) => const V2CustomerShell(),
         '/storeManagement': (_) => const V2OwnerStart(),
-        '/adminPanel': (_) => const AdminPanelDashboard(),
+        '/adminPanel': (_) => const V2AdminShell(),
         '/favorites': (_) => const V2Favourites(),
         '/help': (_) => const V2Help(),
       },
