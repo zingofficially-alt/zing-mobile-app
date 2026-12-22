@@ -138,11 +138,13 @@ Deploy on Railway:
 https://zing.xyz.lk is this app built for the web. It is a second Railway
 service from this repo, next to the API:
 
-1. Root directory `/`, config file `/deploy/web/railway.json` (it builds
-   `deploy/web/Dockerfile`).
-2. Variables: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `API_BASE_URL`,
-   plus `GOOGLE_MAPS_API_KEY` for maps. They end up in public JavaScript, so
-   never add the service_role key here. Changing one needs a redeploy.
+1. Root directory `/`. Railway builds the file named in the variable
+   `RAILWAY_DOCKERFILE_PATH=deploy/web/Dockerfile`; the health check path is
+   `/health`.
+2. Variables: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `API_BASE_URL` and
+   `PORT=8080`, plus `GOOGLE_MAPS_API_KEY` for maps. They end up in public
+   JavaScript, so never add the service_role key here. Changing one needs a
+   redeploy.
 3. On the API service, set `CORS_ORIGINS=https://zing.xyz.lk`, or browsers
    cannot call it.
 4. In Supabase > Authentication > URL Configuration, the Site URL is
