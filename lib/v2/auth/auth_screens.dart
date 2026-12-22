@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:zing/Service/ApiClient.dart';
 import 'package:zing/Service/CoustomUserProvider.dart';
 import 'package:zing/config/env.dart';
 import 'package:zing/screen/StartingScreens/LoginScreen.dart' show authErrorMessage;
@@ -567,6 +568,143 @@ class _V2VerifyCodeState extends State<V2VerifyCode> {
   }
 }
 
+
+/// Step 2 of email sign-up: the 6-digit code from the confirmation email.
+class V2VerifyEmail extends StatefulWidget {
+  const V2VerifyEmail({super.key, required this.email, this.ownerSignUp = false});
+  final String email;
+  final bool ownerSignUp;
+  @override
+  State<V2VerifyEmail> createState() => _V2VerifyEmailState();
+}
+
+class _V2VerifyEmailState extends State<V2VerifyEmail> {
+  final _boxes = GlobalKey<OtpBoxesState>();
+  String _code = '';
+  String? _error;
+  bool _expired = false, _busy = false;
+  int _left = 60;
+  Timer? _t;
+
+  @override
+  void initState() {
+    super.initState();
+    _startTimer();
+  }
+
+  void _startTimer() {
+    _t?.cancel();
+    _left = 60;
+    _t = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) return;
+      setState(() => _left--);
+      if (_left <= 0) t.cancel();
+    });
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _verify([String? v]) async {
+    final code = v ?? _code;
+    if (code.length != 6) {
+      setState(() => _error = 'Enter all 6 digits.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await _auth.verifyOTP(email: widget.email, token: code, type: OtpType.signup);
+      await _markOnboardingSeen();
+      if (!mounted) return;
+      final users = context.read<CustomUserProvider>();
+      users.refreshUserData();
+      // Welcome email (name + account type). Best effort: never blocks sign-up.
+      ApiClient.post('/welcome', {}).catchError((_) => null);
+      if (!mounted) return;
+      Navigator.of(context).pushNamedAndRemoveUntil(
+          widget.ownerSignUp ? V2Routes.ownerStart : V2Routes.home, (_) => false);
+    } on AuthException catch (e) {
+      HapticFeedback.heavyImpact();
+      final expired = e.code == 'otp_expired' || e.message.toLowerCase().contains('expired');
+      setState(() {
+        _expired = expired;
+        _error = expired ? 'This code has expired. Request a new one.' : 'That code is not right. Check it and try again.';
+      });
+    } catch (e) {
+      setState(() => _error = friendlyError(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _resend() async {
+    setState(() => _busy = true);
+    try {
+      await _auth.resend(type: OtpType.signup, email: widget.email);
+      _boxes.currentState?.clear();
+      setState(() {
+        _expired = false;
+        _error = null;
+        _code = '';
+      });
+      _startTimer();
+      if (mounted) zToast(context, 'New code sent');
+    } on AuthException catch (e) {
+      setState(() => _error = authErrorMessage(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = ZC.of(context);
+    final mm = (_left ~/ 60).toString();
+    final ss = (_left % 60).toString().padLeft(2, '0');
+    return AuthLayout(
+      over: 'Confirm your email',
+      title: 'Enter the code',
+      sub: 'We sent a 6-digit code to ${widget.email}. Check your spam folder if it does not arrive.',
+      children: [
+        OtpBoxes(
+          key: _boxes,
+          error: _error != null,
+          onChanged: (s) => setState(() {
+            _code = s;
+            if (_error != null && !_expired) _error = null;
+          }),
+          onCompleted: _expired ? null : _verify,
+        ),
+        if (_error != null)
+          ErrorLine(_error!)
+        else
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icon(LucideIcons.clock, size: 14, color: c.text2),
+              const SizedBox(width: 6),
+              _left > 0
+                  ? Text('Resend code in $mm:$ss', style: ZT.labelM.copyWith(color: c.text2))
+                  : ZLink('Resend code', onTap: _busy ? null : _resend),
+            ]),
+          ),
+        const SizedBox(height: 18),
+        _expired
+            ? ZButton('Send a new code', icon: LucideIcons.rotateCcw, loading: _busy, onPressed: _resend)
+            : ZButton('Verify', arrow: true, loading: _busy, onPressed: () => _verify()),
+        const SizedBox(height: 10),
+        AuthSwitchLine('Wrong email?', 'Change it', onTap: () => Navigator.of(context).pop()),
+      ],
+    );
+  }
+}
+
 // ======================================================================= sign up
 
 class V2SignUpRole extends StatefulWidget {
@@ -702,15 +840,9 @@ class _V2SignUpDetailsState extends State<V2SignUpDetails> {
       await _markOnboardingSeen();
       if (!mounted) return;
       if (res.session == null) {
-        // Email confirmation is on: no session until the link is opened.
-        await showZDialog(context,
-            icon: LucideIcons.mailCheck,
-            tone: ZTone.brand,
-            title: 'Confirm your email',
-            body: 'We sent a link to $email. Open it, then come back here and sign in.'
-                '${widget.owner ? ' An admin will then review your store request.' : ''}',
-            actions: (ctx) => [ZButton('Back to sign in', onPressed: () => Navigator.pop(ctx))]);
-        if (mounted) Navigator.of(context).pushNamedAndRemoveUntil(V2Routes.signIn, (_) => false);
+        // Email confirmation is on: no session until the emailed code is entered.
+        await Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => V2VerifyEmail(email: email, ownerSignUp: widget.owner)));
         return;
       }
       await Supabase.instance.client.from('profiles').update({
@@ -721,6 +853,7 @@ class _V2SignUpDetailsState extends State<V2SignUpDetails> {
       }).eq('id', user!.id);
       if (!mounted) return;
       context.read<CustomUserProvider>().refreshUserData();
+      ApiClient.post('/welcome', {}).catchError((_) => null);
       Navigator.of(context)
           .pushNamedAndRemoveUntil(widget.owner ? V2Routes.ownerStart : V2Routes.home, (_) => false);
     } on AuthException catch (e) {

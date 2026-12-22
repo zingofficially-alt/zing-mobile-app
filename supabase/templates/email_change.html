@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Confirm your new email</title></head>
+<body style="margin:0;padding:0;background:#F4F4F9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#101018;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#F4F4F9;padding:32px 12px;"><tr><td align="center">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;background:#FFFFFF;border-radius:20px;overflow:hidden;">
+<tr><td style="background:#5856D6;padding:28px 32px;"><span style="font-size:26px;font-weight:800;letter-spacing:3px;color:#FFFFFF;">ZING</span></td></tr>
+<tr><td style="padding:32px;">
+<h1 style="margin:0 0 12px;font-size:22px;line-height:1.3;color:#101018;">Confirm your new email</h1>
+<p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#4A4A5A;">Confirm that you'd like to change your Zing email address from {{ .Email }} to {{ .NewEmail }}.</p>
+<table role="presentation" cellspacing="0" cellpadding="0"><tr><td style="background:#5856D6;border-radius:12px;"><a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:14px 28px;font-size:15px;font-weight:600;color:#FFFFFF;text-decoration:none;">Confirm change</a></td></tr></table>
+<p style="margin:24px 0 0;font-size:13px;line-height:1.6;color:#7A7A8C;">Button not working? Copy this link into your browser:<br><a href="{{ .ConfirmationURL }}" style="color:#5856D6;word-break:break-all;">{{ .ConfirmationURL }}</a></p>
+<p style="margin:20px 0 0;font-size:13px;line-height:1.6;color:#7A7A8C;">If you didn't request this change, please secure your account right away.</p>
+</td></tr>
+<tr><td style="padding:20px 32px;background:#ECECF3;font-size:12px;color:#7A7A8C;">Zing &middot; <a href="https://zing.xyz.lk" style="color:#7A7A8C;">zing.xyz.lk</a></td></tr>
+</table></td></tr></table></body></html>

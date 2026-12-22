@@ -4,6 +4,8 @@ const helmet = require('helmet');
 const crypto = require('crypto');
 const {z} = require('zod');
 const {readServiceAccount, createFcm} = require('./push');
+const {emailConfirmed} = require('./pages/emailConfirmed');
+const {welcomeEmail} = require('./pages/welcomeEmail');
 
 const LANGUAGES = ['en', 'ta', 'si'];
 const COORD = /^-?\d{1,2}(\.\d{1,8})?,-?\d{1,3}(\.\d{1,8})?$/;
@@ -52,6 +54,7 @@ const firstIssue = (error) => {
 function createApp({admin, env = process.env, fetchImpl = globalThis.fetch, now = Date.now}) {
   const app = express();
   app.use(helmet());
+  emailConfirmed(app);
 
   // The phone app does not need CORS. Allow browsers only for listed origins.
   const origins = (env.CORS_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
@@ -67,6 +70,7 @@ function createApp({admin, env = process.env, fetchImpl = globalThis.fetch, now 
       translate: Boolean(env.GOOGLE_TRANSLATE_API_KEY),
       directions: Boolean(env.GOOGLE_DIRECTIONS_API_KEY),
       push: Boolean(env.FCM_SERVICE_ACCOUNT && env.PUSH_WEBHOOK_SECRET),
+      email: Boolean(env.RESEND_API_KEY),
     },
   }));
 
@@ -78,8 +82,15 @@ function createApp({admin, env = process.env, fetchImpl = globalThis.fetch, now 
     const {data, error} = await admin.auth.getUser(token);
     if (error || !data?.user) return res.status(401).json({error: 'unauthorized'});
     const {data: profile} = await admin
-        .from('profiles').select('role').eq('id', data.user.id).single();
-    req.user = {id: data.user.id, role: profile?.role ?? 'User'};
+        .from('profiles').select('role, name, owner_requested').eq('id', data.user.id).single();
+    req.user = {
+      id: data.user.id,
+      role: profile?.role ?? 'User',
+      name: profile?.name || data.user.user_metadata?.name || '',
+      ownerRequested: Boolean(profile?.owner_requested),
+      email: data.user.email,
+      welcomed: Boolean(data.user.app_metadata?.welcome_sent_at),
+    };
     next();
   }
 
@@ -112,6 +123,35 @@ function createApp({admin, env = process.env, fetchImpl = globalThis.fetch, now 
     const {error} = await admin.auth.admin.deleteUser(id.data);
     if (error) return res.status(400).json({error: error.message});
     res.json({ok: true});
+  });
+
+  // Sends the welcome email (name + account type) once per user, right after
+  // they confirm their email. Safe to call repeatedly: only the first sends.
+  app.post('/welcome', requireUser, limit('welcome', 5, 60_000), async (req, res) => {
+    if (!env.RESEND_API_KEY) return res.status(503).json({error: 'Email is not configured.'});
+    if (!req.user.email) return res.status(400).json({error: 'This account has no email address.'});
+    if (req.user.welcomed) return res.json({ok: true, sent: false});
+    const mark = (value) => admin.auth.admin.updateUserById(req.user.id, {app_metadata: {welcome_sent_at: value}});
+    // Claim first so two quick calls cannot both send; undo if sending fails.
+    await mark(new Date(now()).toISOString());
+    const mail = welcomeEmail(req.user);
+    try {
+      const r = await fetchImpl('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          from: env.MAIL_FROM || 'Zing <no-reply@zing.xyz.lk>',
+          reply_to: env.MAIL_REPLY_TO || 'info@zing.xyz.lk',
+          to: [req.user.email],
+          ...mail,
+        }),
+      });
+      if (!r.ok) throw new Error(`resend ${r.status}`);
+    } catch (e) {
+      await mark(null);
+      return res.status(502).json({error: 'Could not send the email. Try again later.'});
+    }
+    res.json({ok: true, sent: true});
   });
 
   // Admin creates a user (Auth + role) without signing the admin out.

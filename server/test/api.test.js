@@ -7,16 +7,17 @@ const U2 = '22222222-2222-4222-8222-222222222222';
 const P1 = '33333333-3333-4333-8333-333333333333';
 
 // Tokens map to users; roles map to profiles. Calls are recorded.
-function fakeAdmin({calls = []} = {}) {
+function fakeAdmin({calls = [], welcomed = new Set()} = {}) {
   const tokens = {userToken: U1, otherToken: U2, adminToken: 'admin-id'};
   const roles = {[U1]: 'User', [U2]: 'Owner', 'admin-id': 'Admin'};
   return {
     calls,
     auth: {
       getUser: async (t) => (tokens[t]
-        ? {data: {user: {id: tokens[t]}}, error: null}
+        ? {data: {user: {id: tokens[t], email: `${tokens[t]}@t.com`, app_metadata: welcomed.has(tokens[t]) ? {welcome_sent_at: 'x'} : {}}}, error: null}
         : {data: {user: null}, error: {message: 'bad jwt'}}),
       admin: {
+        updateUserById: async (id, attrs) => { calls.push(['updateUserById', id, attrs]); return {error: null}; },
         deleteUser: async (id) => { calls.push(['deleteUser', id]); return {error: null}; },
         createUser: async (args) => {
           calls.push(['createUser', args]);
@@ -27,7 +28,7 @@ function fakeAdmin({calls = []} = {}) {
       },
     },
     from: (table) => ({
-      select: () => ({eq: (_c, id) => ({single: async () => ({data: {role: roles[id]}})})}),
+      select: () => ({eq: (_c, id) => ({single: async () => ({data: {role: roles[id], name: 'Ayesha Perera <b>', owner_requested: id === U1}})})}),
       update: (row) => ({eq: async (_c, id) => { calls.push(['update', table, row, id]); return {error: null}; }}),
       insert: async (row) => { calls.push(['insert', table, row]); return {error: null}; },
     }),
@@ -37,7 +38,7 @@ function fakeAdmin({calls = []} = {}) {
 
 async function start(opts = {}) {
   const calls = [];
-  const app = createApp({admin: opts.noAdmin ? null : fakeAdmin({calls}), env: opts.env ?? {}, fetchImpl: opts.fetchImpl, now: opts.now});
+  const app = createApp({admin: opts.noAdmin ? null : fakeAdmin({calls, welcomed: opts.welcomed}), env: opts.env ?? {}, fetchImpl: opts.fetchImpl, now: opts.now});
   const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   const call = (method, path, {token, body, raw, headers} = {}) => fetch(base + path, {
@@ -52,14 +53,14 @@ test('health works without a login', async (t) => {
   const s = await start(); t.after(s.close);
   const r = await s.call('GET', '/health');
   assert.equal(r.status, 200);
-  assert.deepEqual(r.json, {ok: true, supabase: true, features: {translate: false, directions: false, push: false}});
+  assert.deepEqual(r.json, {ok: true, supabase: true, features: {translate: false, directions: false, push: false, email: false}});
 });
 
 test('health says which optional keys are set, without their values', async (t) => {
   const s = await start({env: {GOOGLE_DIRECTIONS_API_KEY: 'dir-key', FCM_SERVICE_ACCOUNT: '{}', PUSH_WEBHOOK_SECRET: 'x'.repeat(20)}});
   t.after(s.close);
   const r = await s.call('GET', '/health');
-  assert.deepEqual(r.json.features, {translate: false, directions: true, push: true});
+  assert.deepEqual(r.json.features, {translate: false, directions: true, push: true, email: false});
   assert.ok(!JSON.stringify(r.json).includes('dir-key'));
 });
 
@@ -73,7 +74,7 @@ test('routes refuse a missing or bad token', async (t) => {
 test('without a Supabase client the routes answer 503, not a crash', async (t) => {
   const s = await start({noAdmin: true}); t.after(s.close);
   assert.equal((await s.call('GET', '/recommendations', {token: 'userToken'})).status, 503);
-  assert.deepEqual((await s.call('GET', '/health')).json, {ok: true, supabase: false, features: {translate: false, directions: false, push: false}});
+  assert.deepEqual((await s.call('GET', '/health')).json, {ok: true, supabase: false, features: {translate: false, directions: false, push: false, email: false}});
 });
 
 test('a user can delete their own account but not someone else\'s', async (t) => {
@@ -207,4 +208,40 @@ test('browsers are blocked by default and allowed only for listed origins', asyn
   assert.equal(await allowOrigin(open, 'https://zing.example'), 'https://zing.example');
   assert.equal(await allowOrigin(open, 'https://admin.zing.example'), 'https://admin.zing.example');
   assert.equal(await allowOrigin(open, 'https://evil.example'), null);
+});
+
+test('welcome email: sends once with name and role, escapes the name', async (t) => {
+  const sent = [];
+  const fetchImpl = async (url, init) => { sent.push([url, JSON.parse(init.body)]); return {ok: true}; };
+  const s = await start({env: {RESEND_API_KEY: 'k'}, fetchImpl}); t.after(s.close);
+  const r = await s.call('POST', '/welcome', {token: 'userToken', body: {}});
+  assert.deepEqual(r.json, {ok: true, sent: true});
+  assert.equal(sent.length, 1);
+  const mail = sent[0][1];
+  assert.equal(sent[0][0], 'https://api.resend.com/emails');
+  assert.deepEqual(mail.to, [`${U1}@t.com`]);
+  assert.match(mail.html, /Hi Ayesha, welcome to Zing!/);
+  assert.match(mail.html, /Store owner \(request under review\)/);
+  assert.ok(!mail.html.includes('<b>'));
+  assert.ok(s.calls.some((c) => c[0] === 'updateUserById' && c[2].app_metadata.welcome_sent_at));
+});
+
+test('welcome email: does nothing the second time', async (t) => {
+  let n = 0;
+  const s = await start({env: {RESEND_API_KEY: 'k'}, fetchImpl: async () => { n++; return {ok: true}; }, welcomed: new Set([U1])});
+  t.after(s.close);
+  const r = await s.call('POST', '/welcome', {token: 'userToken', body: {}});
+  assert.deepEqual(r.json, {ok: true, sent: false});
+  assert.equal(n, 0);
+});
+
+test('welcome email: needs login, a key, and un-claims on failure', async (t) => {
+  const s = await start({env: {RESEND_API_KEY: 'k'}, fetchImpl: async () => ({ok: false, status: 500})}); t.after(s.close);
+  assert.equal((await s.call('POST', '/welcome', {body: {}})).status, 401);
+  const r = await s.call('POST', '/welcome', {token: 'userToken', body: {}});
+  assert.equal(r.status, 502);
+  const marks = s.calls.filter((c) => c[0] === 'updateUserById');
+  assert.equal(marks.at(-1)[2].app_metadata.welcome_sent_at, null);
+  const s2 = await start({}); t.after(s2.close);
+  assert.equal((await s2.call('POST', '/welcome', {token: 'userToken', body: {}})).status, 503);
 });
