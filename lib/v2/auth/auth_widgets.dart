@@ -113,7 +113,7 @@ class SocialSignIn extends StatelessWidget {
       return;
     }
     try {
-      await Supabase.instance.client.auth.signInWithOAuth(p, redirectTo: Env.oauthRedirectUrl);
+      await Supabase.instance.client.auth.signInWithOAuth(p, redirectTo: Env.authCallbackUrl);
     } catch (e) {
       if (context.mounted) zToast(context, friendlyError(e), error: true);
     }

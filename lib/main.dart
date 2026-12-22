@@ -14,6 +14,7 @@ import 'dart:async';
 import 'package:zing/Cart/CartProvider.dart';
 import 'package:zing/config/env.dart';
 import 'package:zing/config/maps_loader.dart';
+import 'package:zing/config/web_url.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zing/Service/AdvertisementProvider.dart';
 import 'package:zing/Service/RecommendationProvider.dart';
@@ -25,6 +26,8 @@ import 'package:zing/Service/PushService.dart';
 import 'package:zing/Service/ThemeProvider.dart';
 import 'package:zing/Widgets/Shared/zing_motion.dart';
 import 'package:zing/v2/auth/auth_screens.dart';
+import 'package:zing/v2/auth/email_link.dart';
+import 'package:zing/v2/web_frame.dart';
 import 'package:zing/v2/customer/common.dart';
 import 'package:zing/v2/customer/inbox.dart';
 import 'package:zing/v2/customer/shell.dart';
@@ -76,13 +79,23 @@ void main() async {
     throw StateError(
         'Supabase config missing. Run with --dart-define-from-file=.env');
   }
+  // Read before Supabase uses (and clears) the parameters in the address.
+  final emailLink = kIsWeb ? EmailLink.parse(Uri.base) : null;
+
   await Supabase.initialize(
     url: Env.supabaseUrl,
     anonKey: Env.supabasePublishableKey,
   );
 
 
-  await requestPermissions();
+  // Browsers ask for these when a screen needs them; asking here would hold
+  // the page blank until the visitor answers.
+  if (!kIsWeb) await requestPermissions();
+  // A confirmed session needs no message: the visitor lands in the app signed in.
+  final showEmailLink =
+      emailLink != null && Supabase.instance.client.auth.currentSession == null;
+  if (emailLink != null) clearAuthParams();
+
   await loadGoogleMaps(Env.googleMapsApiKey);
 
   // Phone push (no-op unless the FIREBASE_* values are in .env).
@@ -116,7 +129,10 @@ void main() async {
         ChangeNotifierProvider.value(value: OwnerData.i),
         ChangeNotifierProvider.value(value: AdminData.i),
       ],
-      child: Zing(showOnboarding: showOnboarding),
+      child: Zing(
+        showOnboarding: showOnboarding,
+        emailLink: showEmailLink ? emailLink : null,
+      ),
     ),
   );
 }
@@ -125,7 +141,10 @@ final GlobalKey<NavigatorState> rootNavigator = GlobalKey<NavigatorState>();
 
 class Zing extends StatefulWidget {
   final bool showOnboarding;
-  const Zing({super.key, this.showOnboarding = false});
+
+  /// Set when the site was opened from an email link that did not sign in.
+  final EmailLink? emailLink;
+  const Zing({super.key, this.showOnboarding = false, this.emailLink});
 
   @override
   State<Zing> createState() => _ZingState();
@@ -141,8 +160,14 @@ class _ZingState extends State<Zing> {
     // Supabase then reports passwordRecovery, and we ask for a new password.
     _authSub = Supabase.instance.client.auth.onAuthStateChange.listen((s) {
       if (s.event == AuthChangeEvent.passwordRecovery) {
-        rootNavigator.currentState
+        void open() => rootNavigator.currentState
             ?.push(MaterialPageRoute(builder: (_) => const V2ResetPassword()));
+        // On the web the event can arrive before the first frame.
+        if (rootNavigator.currentState != null) {
+          open();
+        } else {
+          WidgetsBinding.instance.addPostFrameCallback((_) => open());
+        }
       }
     }, onError: (_) {});
   }
@@ -155,7 +180,6 @@ class _ZingState extends State<Zing> {
 
   @override
   Widget build(BuildContext context) {
-    final showOnboarding = widget.showOnboarding;
     final themeProvider = Provider.of<ThemeProvider>(context);
     return MaterialApp(
       navigatorKey: rootNavigator,
@@ -164,22 +188,39 @@ class _ZingState extends State<Zing> {
       darkTheme: themeProvider.darkTheme,
       debugShowCheckedModeBanner: false,
       scrollBehavior: const ZingScrollBehavior(),
-      initialRoute: showOnboarding ? '/onboarding' : '/home',
-      routes: {
-        '/auth': (_) => const AuthWrapper(),
-        '/splash': (_) => const SplashScreen(),
-        '/onboarding': (_) => const V2Onboarding(),
-        '/login': (_) => const V2SignIn(),
-        '/createAccount': (_) => const V2SignUpRole(),
-        '/ownerStart': (_) => const V2OwnerStart(),
-        '/home': (_) => const V2CustomerShell(),
-        '/storeManagement': (_) => const V2OwnerStart(),
-        '/adminPanel': (_) => const V2AdminShell(),
-        '/favorites': (_) => const V2Favourites(),
-        '/help': (_) => const V2Help(),
+      builder: kIsWeb ? (_, child) => WebFrame(child: child!) : null,
+      initialRoute: _startRoute,
+      onGenerateInitialRoutes: (name) {
+        final link = widget.emailLink;
+        final page = _routes[name] ?? _routes[_startRoute]!;
+        return [
+          MaterialPageRoute(
+            settings: RouteSettings(name: _routes.containsKey(name) ? name : _startRoute),
+            builder: link == null ? page : (_) => EmailLinkScreen(link),
+          ),
+        ];
       },
+      // A mistyped address on the web opens the app instead of a blank page.
+      onUnknownRoute: (_) => MaterialPageRoute(builder: _routes[_startRoute]!),
+      routes: _routes,
     );
   }
+
+  String get _startRoute => widget.showOnboarding ? '/onboarding' : '/home';
+
+  static final Map<String, WidgetBuilder> _routes = {
+    '/auth': (_) => const AuthWrapper(),
+    '/splash': (_) => const SplashScreen(),
+    '/onboarding': (_) => const V2Onboarding(),
+    '/login': (_) => const V2SignIn(),
+    '/createAccount': (_) => const V2SignUpRole(),
+    '/ownerStart': (_) => const V2OwnerStart(),
+    '/home': (_) => const V2CustomerShell(),
+    '/storeManagement': (_) => const V2OwnerStart(),
+    '/adminPanel': (_) => const V2AdminShell(),
+    '/favorites': (_) => const V2Favourites(),
+    '/help': (_) => const V2Help(),
+  };
 }
 
 class AuthWrapper extends StatelessWidget {

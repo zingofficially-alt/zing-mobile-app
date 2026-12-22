@@ -133,6 +133,23 @@ Deploy on Railway:
    `features` object says which optional keys are set (`translate`,
    `directions`, `push`) without showing their values.
 
+## Website (Railway)
+
+https://zing.xyz.lk is this app built for the web. It is a second Railway
+service from this repo, next to the API:
+
+1. Root directory `/`, config file `/deploy/web/railway.json` (it builds
+   `deploy/web/Dockerfile`).
+2. Variables: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `API_BASE_URL`,
+   plus `GOOGLE_MAPS_API_KEY` for maps. They end up in public JavaScript, so
+   never add the service_role key here. Changing one needs a redeploy.
+3. On the API service, set `CORS_ORIGINS=https://zing.xyz.lk`, or browsers
+   cannot call it.
+4. In Supabase > Authentication > URL Configuration, the Site URL is
+   `https://zing.xyz.lk`. Confirmation emails open it: people who signed up in
+   the phone app see "Email confirmed", people who signed up on the site land
+   signed in.
+
 ## Tests
 
 | What | Command |

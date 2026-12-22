@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 /// Values injected at build time from the project-root `.env` file:
 ///
 ///   flutter run --dart-define-from-file=.env
@@ -35,7 +37,12 @@ class Env {
   /// Info.plist). Password reset emails and social sign-in come back here.
   /// Add it under Supabase > Authentication > URL Configuration > Redirect URLs.
   static const defaultAuthCallbackUrl = 'com.zingmarketingmastery.zing://login-callback';
-  static String get authCallbackUrl => oauthRedirectUrl.isNotEmpty ? oauthRedirectUrl : defaultAuthCallbackUrl;
+  /// On the web the links come back to the site itself.
+  static String get authCallbackUrl => kIsWeb
+      ? Uri.base.origin
+      : oauthRedirectUrl.isNotEmpty
+          ? oauthRedirectUrl
+          : defaultAuthCallbackUrl;
 
   static bool get hasSupabaseConfig =>
       supabaseUrl.isNotEmpty && supabasePublishableKey.isNotEmpty;

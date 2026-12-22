@@ -1,11 +1,11 @@
 {
-    "name": "zing",
-    "short_name": "zing",
+    "name": "Zing",
+    "short_name": "Zing",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#5856D6",
+    "theme_color": "#5856D6",
+    "description": "Shop from local stores near you.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
