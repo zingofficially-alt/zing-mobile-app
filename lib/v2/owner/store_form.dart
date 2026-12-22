@@ -3,8 +3,10 @@
 // the select-location map.
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:zing/config/env.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:zing/Modal/CoustomUser.dart';
@@ -431,7 +433,16 @@ class _V2PickLocationState extends State<V2PickLocation> {
     return Scaffold(
       body: Stack(children: [
         Positioned.fill(
-          child: GoogleMap(
+          child: kIsWeb && Env.googleMapsApiKey.isEmpty
+              // Without a key the Maps script is never loaded and the map would crash.
+              ? const Center(
+                  child: ZEmpty(
+                    icon: LucideIcons.mapPinOff,
+                    title: 'Map not available here',
+                    body: 'Use the location button above, or set the location from the ZING phone app.',
+                  ),
+                )
+              : GoogleMap(
             initialCameraPosition: CameraPosition(target: _at, zoom: 15),
             onMapCreated: (m) => _map = m,
             myLocationButtonEnabled: false,

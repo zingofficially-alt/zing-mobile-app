@@ -707,7 +707,7 @@ class _V2SignUpDetailsState extends State<V2SignUpDetails> {
             icon: LucideIcons.mailCheck,
             tone: ZTone.brand,
             title: 'Confirm your email',
-            body: 'We sent a link to $email. Open it on this phone, then sign in.'
+            body: 'We sent a link to $email. Open it, then come back here and sign in.'
                 '${widget.owner ? ' An admin will then review your store request.' : ''}',
             actions: (ctx) => [ZButton('Back to sign in', onPressed: () => Navigator.pop(ctx))]);
         if (mounted) Navigator.of(context).pushNamedAndRemoveUntil(V2Routes.signIn, (_) => false);
@@ -878,7 +878,7 @@ class _V2ForgotPasswordState extends State<V2ForgotPassword> {
           ZEmpty(
             icon: LucideIcons.mail,
             title: 'Link sent',
-            body: 'Open the email on this phone and tap the link to choose a new password. It expires in 30 minutes.',
+            body: 'Open the email on this device and tap the link to choose a new password. It expires in 30 minutes.',
             top: 0,
           ),
         ],
