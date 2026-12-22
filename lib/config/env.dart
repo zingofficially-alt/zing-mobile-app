@@ -37,6 +37,7 @@ class Env {
   /// Info.plist). Password reset emails and social sign-in come back here.
   /// Add it under Supabase > Authentication > URL Configuration > Redirect URLs.
   static const defaultAuthCallbackUrl = 'com.zingmarketingmastery.zing://login-callback';
+
   /// On the web the links come back to the site itself.
   static String get authCallbackUrl => kIsWeb
       ? Uri.base.origin
