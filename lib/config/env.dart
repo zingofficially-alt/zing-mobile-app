@@ -45,10 +45,6 @@ class Env {
           ? oauthRedirectUrl
           : defaultAuthCallbackUrl;
 
-  /// Where the confirmation email link lands (served by the API, see
-  /// server/src/pages/emailConfirmed.js). The path is unguessable on purpose.
-  static const emailConfirmedUrl = 'https://zing.xyz.lk/email-confirmed-379e9ff97b18a29cdc4e';
-
   static bool get hasSupabaseConfig =>
       supabaseUrl.isNotEmpty && supabasePublishableKey.isNotEmpty;
 }

@@ -4,7 +4,6 @@ const helmet = require('helmet');
 const crypto = require('crypto');
 const {z} = require('zod');
 const {readServiceAccount, createFcm} = require('./push');
-const {emailConfirmed} = require('./pages/emailConfirmed');
 const {welcomeEmail} = require('./pages/welcomeEmail');
 
 const LANGUAGES = ['en', 'ta', 'si'];
@@ -54,7 +53,6 @@ const firstIssue = (error) => {
 function createApp({admin, env = process.env, fetchImpl = globalThis.fetch, now = Date.now}) {
   const app = express();
   app.use(helmet());
-  emailConfirmed(app);
 
   // The phone app does not need CORS. Allow browsers only for listed origins.
   const origins = (env.CORS_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
