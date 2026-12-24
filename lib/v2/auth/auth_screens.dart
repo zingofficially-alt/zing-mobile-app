@@ -418,8 +418,12 @@ class _V2SignInState extends State<V2SignIn> {
 
 /// Step 2 of phone sign-in / sign-up.
 class V2VerifyCode extends StatefulWidget {
-  const V2VerifyCode({super.key, required this.phone, this.signUpData, this.ownerSignUp = false});
+  const V2VerifyCode({super.key, required this.phone, this.signUpData, this.ownerSignUp = false, this.linking = false});
   final String phone;
+
+  /// Right after email sign-up: verifies the number and attaches it to the
+  /// signed-in account, so the user can use "Sign in with phone" later.
+  final bool linking;
 
   /// When set, a failed resend uses sign-up (creates the account with this data).
   final Map<String, dynamic>? signUpData;
@@ -469,7 +473,8 @@ class _V2VerifyCodeState extends State<V2VerifyCode> {
       _error = null;
     });
     try {
-      await _auth.verifyOTP(phone: widget.phone, token: code, type: OtpType.sms);
+      await _auth.verifyOTP(
+          phone: widget.phone, token: code, type: widget.linking ? OtpType.phoneChange : OtpType.sms);
       await _markOnboardingSeen();
       if (!mounted) return;
       final users = context.read<CustomUserProvider>();
@@ -505,11 +510,15 @@ class _V2VerifyCodeState extends State<V2VerifyCode> {
   Future<void> _resend() async {
     setState(() => _busy = true);
     try {
-      await _auth.signInWithOtp(
-        phone: widget.phone,
-        shouldCreateUser: widget.signUpData != null,
-        data: widget.signUpData,
-      );
+      if (widget.linking) {
+        await _auth.updateUser(UserAttributes(phone: widget.phone));
+      } else {
+        await _auth.signInWithOtp(
+          phone: widget.phone,
+          shouldCreateUser: widget.signUpData != null,
+          data: widget.signUpData,
+        );
+      }
       _boxes.currentState?.clear();
       setState(() {
         _expired = false;
@@ -571,8 +580,11 @@ class _V2VerifyCodeState extends State<V2VerifyCode> {
 
 /// Step 2 of email sign-up: the 6-digit code from the confirmation email.
 class V2VerifyEmail extends StatefulWidget {
-  const V2VerifyEmail({super.key, required this.email, this.ownerSignUp = false});
+  const V2VerifyEmail({super.key, required this.email, this.phone, this.ownerSignUp = false});
   final String email;
+
+  /// The number given at sign-up. When set, it is verified by SMS code next.
+  final String? phone;
   final bool ownerSignUp;
   @override
   State<V2VerifyEmail> createState() => _V2VerifyEmailState();
@@ -626,6 +638,20 @@ class _V2VerifyEmailState extends State<V2VerifyEmail> {
       users.refreshUserData();
       // Welcome email (name + account type). Best effort: never blocks sign-up.
       ApiClient.post('/welcome', {}).catchError((_) => null);
+      if (!mounted) return;
+      final phone = widget.phone;
+      if (phone != null && phone.isNotEmpty) {
+        // Attach the phone number: Supabase texts a code to confirm it.
+        try {
+          await _auth.updateUser(UserAttributes(phone: phone));
+          if (!mounted) return;
+          Navigator.of(context).pushReplacement(MaterialPageRoute(
+              builder: (_) => V2VerifyCode(phone: phone, ownerSignUp: widget.ownerSignUp, linking: true)));
+          return;
+        } catch (_) {
+          // SMS not available: carry on without it; they can sign in by email.
+        }
+      }
       if (!mounted) return;
       Navigator.of(context).pushNamedAndRemoveUntil(
           widget.ownerSignUp ? V2Routes.ownerStart : V2Routes.home, (_) => false);
@@ -842,7 +868,7 @@ class _V2SignUpDetailsState extends State<V2SignUpDetails> {
       if (res.session == null) {
         // Email confirmation is on: no session until the emailed code is entered.
         await Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => V2VerifyEmail(email: email, ownerSignUp: widget.owner)));
+            builder: (_) => V2VerifyEmail(email: email, phone: phone, ownerSignUp: widget.owner)));
         return;
       }
       await Supabase.instance.client.from('profiles').update({
